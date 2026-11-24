@@ -67,9 +67,13 @@ class ProcessReader(private val source: ProcSource) {
         )
     }
 
-    /** Android names app processes in argv[0] ("package:process"); the kernel name stops at 15 chars. */
+    /**
+     * Android names app processes in argv[0] ("package:process"); the kernel name stops at 15 chars.
+     * Programs started from a path keep only the program name.
+     */
     private fun readCommandName(pid: Int): String? =
-        source.read("/proc/$pid/cmdline")?.substringBefore('\u0000')?.trim()?.takeIf { it.isNotEmpty() }
+        source.read("/proc/$pid/cmdline")?.substringBefore('\u0000')?.trim()?.substringAfterLast('/')
+            ?.takeIf { it.isNotEmpty() }
 
     private fun parseStatus(status: String): Map<String, String> = status.lineSequence()
         .mapNotNull { line -> line.split(':', limit = 2).takeIf { it.size == 2 } }

@@ -17,10 +17,13 @@ class ProcessReaderTest {
         "/proc/77/stat" to "77 (kworker/0:1) I 2 0 0 0 -1 0 0 0 0 0 0 3 0 0 20 0 1 0 20 0 0",
         "/proc/77/status" to "Name:\tkworker/0:1\nUid:\t0\t0\t0\t0\n",
         "/proc/77/cmdline" to "",
+        "/proc/300/stat" to "300 (surfaceflinger) S 1 300 0 0 -1 0 0 0 0 0 7 3 0 0 20 0 1 0 20 0 0",
+        "/proc/300/status" to "Uid:\t1000\t1000\t1000\t1000\nVmRSS:\t  9000 kB\n",
+        "/proc/300/cmdline" to "/system/bin/surfaceflinger\u0000",
     )
     private val source = object : ProcSource {
         override fun read(path: String) = files[path]
-        override fun listPids() = listOf(412, 900, 77, 5)
+        override fun listPids() = listOf(412, 900, 77, 5, 300)
     }
 
     @Test
@@ -43,6 +46,13 @@ class ProcessReaderTest {
     }
 
     @Test
+    fun `programs started from a path show only the program name`() {
+        val flinger = ProcessReader(source).readProcesses().single { it.pid == 300 }
+
+        assertEquals("surfaceflinger", flinger.name)
+    }
+
+    @Test
     fun `kernel threads keep the kernel name and have no memory`() {
         val worker = ProcessReader(source).readProcesses().single { it.pid == 77 }
 
@@ -54,7 +64,7 @@ class ProcessReaderTest {
     fun `a process that ended between listing and reading is skipped`() {
         val pids = ProcessReader(source).readProcesses().map { it.pid }
 
-        assertEquals(listOf(412, 900, 77), pids)
+        assertEquals(listOf(412, 900, 77, 300), pids)
     }
 
     @Test
@@ -77,6 +87,6 @@ class ProcessReaderTest {
         assertEquals(42L, sample.timeMillis)
         assertEquals(100L, sample.cpu.totalTicks)
         assertEquals(100L, sample.memInfo.totalKb)
-        assertEquals(3, sample.processes.size)
+        assertEquals(4, sample.processes.size)
     }
 }

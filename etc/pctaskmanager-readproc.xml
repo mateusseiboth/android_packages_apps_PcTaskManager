@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- /proc is mounted hidepid=2,gid=readproc: without this group an app only sees its own processes.
+     The permission is declared by PcTaskManager (signature) and granted only to it. -->
+<permissions>
+    <permission name="org.lineageos.pctaskmanager.permission.READ_PROCESSES">
+        <group gid="readproc" />
+    </permission>
+</permissions>

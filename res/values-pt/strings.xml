@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gerenciador de tarefas</string>
+    <string name="settings_summary">Veja quais apps usam mais recursos</string>
+
+    <string name="cpu_memory_title">CPU e memória</string>
+    <string name="cpu_model_threads">%1$s, %2$d threads</string>
+    <string name="cpu_user">Usuário</string>
+    <string name="cpu_system">Sistema</string>
+    <string name="memory_title">Memória usada</string>
+    <string name="swap_title">Swap usada</string>
+    <string name="memory_used">Em uso</string>
+    <string name="memory_buffers">Buffers</string>
+    <string name="memory_cached">Em cache</string>
+    <string name="memory_free">Livre</string>
+
+    <string name="processes_title">Processos</string>
+    <string name="column_task">Tarefa</string>
+    <string name="column_app">App</string>
+    <string name="column_process">Processo</string>
+    <string name="column_cpu">Uso da CPU</string>
+    <string name="column_memory">Memória</string>
+    <string name="column_cpu_time">Tempo de CPU</string>
+    <string name="sort_ascending">Crescente</string>
+    <string name="sort_descending">Decrescente</string>
+    <string name="sort_direction">Ordem: %1$s</string>
+    <string name="process_name_pid">%1$s (%2$d)</string>
+
+    <string name="back">Voltar</string>
+    <string name="end_task">Encerrar tarefa</string>
+    <string name="end_task_failed">Não foi possível encerrar %1$s. Tente de novo.</string>
+    <string name="app_not_running">%1$s não está mais em execução. Volte para a lista.</string>
+</resources>

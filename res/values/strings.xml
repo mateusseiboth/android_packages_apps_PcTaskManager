@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Task Manager</string>
+    <string name="settings_summary">See which apps use the most resources</string>
+
+    <string name="cpu_memory_title">CPU &amp; memory</string>
+    <string name="cpu_model_threads">%1$s, %2$d threads</string>
+    <string name="cpu_user">User</string>
+    <string name="cpu_system">System</string>
+    <string name="memory_title">Memory used</string>
+    <string name="swap_title">Swap used</string>
+    <string name="memory_used">Used</string>
+    <string name="memory_buffers">Buffers</string>
+    <string name="memory_cached">Cached</string>
+    <string name="memory_free">Free</string>
+
+    <string name="processes_title">Processes</string>
+    <string name="column_task">Task</string>
+    <string name="column_app">App</string>
+    <string name="column_process">Process</string>
+    <string name="column_cpu">CPU usage</string>
+    <string name="column_memory">Memory</string>
+    <string name="column_cpu_time">CPU time</string>
+    <string name="sort_ascending">Ascending</string>
+    <string name="sort_descending">Descending</string>
+    <string name="sort_direction">Sort direction: %1$s</string>
+    <string name="process_name_pid">%1$s (%2$d)</string>
+
+    <string name="back">Back</string>
+    <string name="end_task">End task</string>
+    <string name="end_task_failed">Couldn\'t end %1$s. Try again.</string>
+    <string name="app_not_running">%1$s is no longer running. Go back to the list.</string>
+</resources>

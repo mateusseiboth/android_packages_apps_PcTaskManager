@@ -1,0 +1,61 @@
+# PcTaskManager
+
+Task manager for LineageOS for PCs: what is running, how much CPU and memory it uses, and a way to end an
+app. It follows the layout of the task manager on ChromeOS-style Android desktops, written from scratch in
+Kotlin and Jetpack Compose (Material 3, wallpaper colors).
+
+## What it shows
+
+- **CPU & memory**: the processor model and thread count, a chart of the last 60 samples (user and system
+  CPU, refreshed every 2 seconds), and stacked bars for memory (used, buffers, cached, free) and swap.
+- **Processes**: one row per app with all its processes added up (`package` and `package:suffix`), and one
+  row per process that belongs to no app (native daemons). Columns: CPU usage (share of the whole machine
+  since the last sample), memory (resident set) and CPU time. Every header sorts; clicking it again flips
+  the direction.
+- **App page**: the app's totals, each of its processes as `name (pid)`, and **End task**
+  (`ActivityManager.forceStopPackage`, like Settings' "Force stop"). Native processes and the packages the
+  system needs running (`android`, SystemUI, Phone, the task manager itself) cannot be ended.
+- A **Settings > Apps** tile ("Task Manager").
+
+## Where the numbers come from
+
+`/proc/stat` (machine CPU), `/proc/meminfo`, `/proc/cpuinfo` and, per process, `/proc/<pid>/stat`
+(utime + stime), `status` (Uid, VmRSS) and `cmdline` (app processes are named in argv[0]).
+
+Android mounts `/proc` with `hidepid=2,gid=readproc`, so an app only sees its own processes. The app
+declares the signature permission `org.lineageos.pctaskmanager.permission.READ_PROCESSES`, and
+`etc/pctaskmanager-readproc.xml` (system_ext `etc/permissions`) maps it to the `readproc` group, so its
+process starts with that group.
+
+## Code
+
+- `core/`: plain Kotlin, no Android. `ProcessReader` (reads a `ProcSource`), `CpuTimes`/`CpuUsage`,
+  `MemInfo`/`MemoryBar`, `CpuModel`, `TaskManagerEngine` (samples to screen state, app grouping, per
+  process CPU share, history), `SortOrder`, `EndTaskPolicy`, `ChartScale`, `Formats`.
+- `src/`: `TaskManagerViewModel` (samples while the screen is visible), `ProcFileSource`,
+  `PackageAppCatalog` (labels and icons), `AppEnder`, and the Compose UI in `ui/`.
+
+## Tests
+
+```sh
+core/run_tests.sh                        # JUnit tests of core/, with external/kotlinc and JUnit from prebuilts
+python3 -m unittest discover -s tests    # UI strings: both languages, same placeholders, no em dash
+tools/typecheck.sh                       # compiles core + Compose UI against the prebuilts (needs a previous build's out/)
+```
+
+In Soong: `PcTaskManagerCoreTests` (`java_test_host`, `atest`-able).
+
+## Build integration
+
+- local manifest: `<project path="packages/apps/PcTaskManager" name="android_packages_apps_PcTaskManager" remote="pc" revision="lineage-24.0" />`
+- `device.mk`: `PRODUCT_PACKAGES += PcTaskManager` (pulls `privapp-permissions-pctaskmanager.xml` and
+  `pctaskmanager-readproc.xml` through `required`)
+
+## Not done yet
+
+- Not built or run on a device yet: only the host tests and the Compose typecheck have run.
+- SELinux: the device is permissive. Enforcing needs read access from `platform_app` (or a dedicated
+  domain) to `/proc/<pid>` of other domains; the rules are not written.
+- Network and disk columns, and GPU usage, are not shown.
+- Processes of other users (work profile) are grouped like any other process; there is no per user split.
+- Search and multiple selection in the table.

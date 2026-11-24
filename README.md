@@ -11,7 +11,8 @@ Kotlin and Jetpack Compose (Material 3, wallpaper colors).
 - **Processes**: one row per app with all its processes added up (`package` and `package:suffix`), and one
   row per process that belongs to no app (native daemons). Columns: CPU usage (share of the whole machine
   since the last sample), memory (resident set) and CPU time. Every header sorts; clicking it again flips
-  the direction.
+  the direction. Numbers follow the user's language ("3,14 %" in Portuguese, "3.14 %" in
+  English).
 - **App page**: the app's totals, each of its processes as `name (pid)`, and **End task**
   (`ActivityManager.forceStopPackage`, like Settings' "Force stop"). Native processes and the packages the
   system needs running (`android`, SystemUI, Phone, the task manager itself) cannot be ended.
@@ -31,7 +32,8 @@ process starts with that group.
 
 - `core/`: plain Kotlin, no Android. `ProcessReader` (reads a `ProcSource`), `CpuTimes`/`CpuUsage`,
   `MemInfo`/`MemoryBar`, `CpuModel`, `TaskManagerEngine` (samples to screen state, app grouping, per
-  process CPU share, history), `SortOrder`, `EndTaskPolicy`, `ChartScale`, `Formats`.
+  process CPU share, history), `SortOrder`, `EndTaskPolicy`, `ChartScale`, `Formats` (number formats
+  for a locale; the UI passes the current configuration's, `ui/UserFormats.kt`).
 - `src/`: `TaskManagerViewModel` (samples while the screen is visible), `ProcFileSource`,
   `PackageAppCatalog` (labels and icons), `AppEnder`, and the Compose UI in `ui/`.
 

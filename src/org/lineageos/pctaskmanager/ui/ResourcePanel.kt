@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import org.lineageos.pctaskmanager.R
 import org.lineageos.pctaskmanager.Reading
-import org.lineageos.pctaskmanager.core.Formats
 import org.lineageos.pctaskmanager.core.MemoryBar
 
 private const val HISTORY_CAPACITY = 60
@@ -79,6 +78,7 @@ private fun MemoryCard(reading: Reading) {
 /** A title, a bar with the used share and a legend line per segment. The last segment is the free part. */
 @Composable
 private fun MemoryChart(title: String, bar: MemoryBar, labels: List<Int>, colors: List<Color>, modifier: Modifier) {
+    val formats = rememberFormats()
     Column(modifier.padding(bottom = 16.dp)) {
         Text(title, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
         StackedBar(
@@ -89,7 +89,7 @@ private fun MemoryChart(title: String, bar: MemoryBar, labels: List<Int>, colors
         labels.zip(bar.segmentsKb).zip(colors).forEach { (labelAndKb, color) ->
             Legend(
                 stringResource(labelAndKb.first),
-                Formats.formatMemory(labelAndKb.second),
+                formats.formatMemory(labelAndKb.second),
                 color,
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
             )

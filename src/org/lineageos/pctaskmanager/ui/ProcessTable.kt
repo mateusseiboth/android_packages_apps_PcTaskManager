@@ -35,12 +35,12 @@ import org.lineageos.pctaskmanager.core.SortOrder
 import org.lineageos.pctaskmanager.core.TableRow
 
 /** The number columns, in screen order, with their header and how a row's value is written. */
-private class ValueColumn(val field: SortField, val label: Int, val format: (TableRow, Long) -> String)
+private class ValueColumn(val field: SortField, val label: Int, val format: Formats.(TableRow, Long) -> String)
 
 private val VALUE_COLUMNS = listOf(
-    ValueColumn(SortField.CPU, R.string.column_cpu) { row, _ -> Formats.formatPercent(row.cpuPercent) },
-    ValueColumn(SortField.MEMORY, R.string.column_memory) { row, _ -> Formats.formatMemory(row.memoryKb) },
-    ValueColumn(SortField.CPU_TIME, R.string.column_cpu_time) { row, hz -> Formats.formatCpuTime(row.cpuTicks, hz) },
+    ValueColumn(SortField.CPU, R.string.column_cpu) { row, _ -> formatPercent(row.cpuPercent) },
+    ValueColumn(SortField.MEMORY, R.string.column_memory) { row, _ -> formatMemory(row.memoryKb) },
+    ValueColumn(SortField.CPU_TIME, R.string.column_cpu_time) { row, hz -> formatCpuTime(row.cpuTicks, hz) },
 )
 
 private val DIRECTION_TEXTS = mapOf(SortDirection.ASCENDING to R.string.sort_ascending, SortDirection.DESCENDING to R.string.sort_descending)
@@ -79,13 +79,14 @@ private fun SortArrow(direction: SortDirection?) {
 @Composable
 fun TableRowContent(name: String, row: TableRow, ticksPerSecond: Long, icon: Bitmap?, onClick: (() -> Unit)? = null) {
     val clickable = onClick?.let { Modifier.clickable(onClick = it) } ?: Modifier
+    val formats = rememberFormats()
     Row(
         Modifier.fillMaxWidth().heightIn(min = ROW_MIN_HEIGHT).then(clickable).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RowIcon(icon)
         Text(name, Modifier.weight(1f).padding(start = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-        VALUE_COLUMNS.forEach { column -> ValueCell(column.format(row, ticksPerSecond)) }
+        VALUE_COLUMNS.forEach { column -> ValueCell(column.format(formats, row, ticksPerSecond)) }
     }
 }
 

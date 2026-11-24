@@ -10,5 +10,6 @@ OUT=$HERE/../build/core-tests
 rm -rf "$OUT" && mkdir -p "$OUT"
 # Keep the compiler small: the machine may be busy with an Android build.
 JAVA_OPTS="-Xmx1g" "$TOP/external/kotlinc/bin/kotlinc" -nowarn -cp "$JUNIT" -d "$OUT" "$HERE/src" "$HERE/tests"
-TESTS=$(cd "$OUT" && find . -name '*Test.class' | sed 's|^\./||; s|\.class$||; s|/|.|g' | sort)
+# Test classes come from the test sources, so a helper class never runs as a test.
+TESTS=$(cd "$HERE/tests" && find . -name '*Test.kt' | sed 's|^\./||; s|\.kt$||; s|/|.|g' | sort)
 java -Xmx256m -cp "$OUT:$JUNIT:$LIB/kotlin-stdlib.jar" org.junit.runner.JUnitCore $TESTS

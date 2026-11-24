@@ -59,3 +59,10 @@ In Soong: `PcTaskManagerCoreTests` (`java_test_host`, `atest`-able).
 - Network and disk columns, and GPU usage, are not shown.
 - Processes of other users (work profile) are grouped like any other process; there is no per user split.
 - Search and multiple selection in the table.
+
+## Credits
+
+- [LineageOS](https://lineageos.org) ([GitHub](https://github.com/LineageOS)): the base system and build this is part of.
+- [Android Open Source Project](https://source.android.com): the platform, its APIs and build system.
+
+Thanks to everyone behind these projects. Files taken from them keep their original licenses and copyright notices.

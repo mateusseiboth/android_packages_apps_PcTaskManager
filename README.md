@@ -62,6 +62,14 @@ In Soong: `PcTaskManagerCoreTests` (`java_test_host`, `atest`-able).
 - Processes of other users (work profile) are grouped like any other process; there is no per user split.
 - Search and multiple selection in the table.
 
+## Screenshots
+
+Taken in QEMU/KVM at 1920x1080 from the live ISO.
+
+![Task Manager in a desktop window.](docs/screenshots/10-task-manager.png)
+
+Task Manager in a desktop window.
+
 ## Credits
 
 - [LineageOS](https://lineageos.org) ([GitHub](https://github.com/LineageOS)): the base system and build this is part of.

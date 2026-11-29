@@ -8,6 +8,9 @@ Kotlin and Jetpack Compose (Material 3, wallpaper colors).
 
 - **CPU & memory**: the processor model and thread count, a chart of the last 60 samples (user and system
   CPU, refreshed every 2 seconds), and stacked bars for memory (used, buffers, cached, free) and swap.
+- **Wakelocks**: what keeps the PC awake right now, under the CPU & memory panel: the framework's
+  partial wakelocks (name, owner app or uid, time held) and the kernel's active wakeup sources. Refreshed
+  every 2 seconds. Empty when nothing holds the system awake.
 - **Processes**: one row per app with all its processes added up (`package` and `package:suffix`), and one
   row per process that belongs to no app (native daemons). Columns: CPU usage (share of the whole machine
   since the last sample), memory (resident set) and CPU time. Every header sorts; clicking it again flips
@@ -28,13 +31,19 @@ declares the signature permission `org.lineageos.pctaskmanager.permission.READ_P
 `etc/pctaskmanager-readproc.xml` (system_ext `etc/permissions`) maps it to the `readproc` group, so its
 process starts with that group.
 
+The wakelocks come from `dumpsys power` (the app dumps the `power` service itself with the privileged
+`android.permission.DUMP`, listed in `etc/privapp-permissions-pctaskmanager.xml`) and from
+`/sys/kernel/debug/wakeup_sources` (or `/d/wakeup_sources`); the kernel part stays empty where debugfs is
+not readable by the app.
+
 ## Code
 
 - `core/`: plain Kotlin, no Android. `ProcessReader` (reads a `ProcSource`), `CpuTimes`/`CpuUsage`,
   `MemInfo`/`MemoryBar`, `CpuModel`, `TaskManagerEngine` (samples to screen state, app grouping, per
   process CPU share, history), `SortOrder`, `EndTaskPolicy`, `ChartScale`, `Formats` (number formats
   for a locale; the UI passes the current configuration's, `ui/UserFormats.kt`).
-- `src/`: `TaskManagerViewModel` (samples while the screen is visible), `ProcFileSource`,
+- `core/` also has `WakelockParser` (the power dump and the wakeup_sources table).
+- `src/`: `WakelockReader`, `TaskManagerViewModel` (samples while the screen is visible), `ProcFileSource`,
   `PackageAppCatalog` (labels and icons), `AppEnder`, and the Compose UI in `ui/`.
 
 ## Tests

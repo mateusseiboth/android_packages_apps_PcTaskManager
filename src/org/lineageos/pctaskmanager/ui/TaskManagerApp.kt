@@ -53,8 +53,10 @@ private fun ListPage(ui: TaskManagerUi, viewModel: TaskManagerViewModel) {
     val reading = ui.reading ?: return
     val apps = ui.sortedApps
     val taskLabel = stringResource(R.string.column_task)
+    val wakelocks by viewModel.wakelocks.collectAsStateWithLifecycle()
     Page {
         item { ResourcePanel(reading) }
+        wakelockSection(wakelocks)
         item { SubTitle(stringResource(R.string.processes_title)) }
         item {
             GroupRow(0, apps.size + 1) { TableHeaderRow(taskLabel, ui.controls.sortOrder, viewModel::onHeaderClick) }

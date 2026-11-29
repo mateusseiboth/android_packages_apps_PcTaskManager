@@ -22,6 +22,9 @@ class Formats(private val locale: Locale) {
         return String.format(locale, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
     }
 
+    /** How long something has been active, as h:mm:ss. */
+    fun formatActiveTime(millis: Long): String = formatCpuTime(millis / 1000, 1)
+
     private companion object {
         val UNITS = listOf("KB", "MB", "GB", "TB")
         const val STEP = 1024.0

@@ -30,4 +30,9 @@
     <string name="end_task">End task</string>
     <string name="end_task_failed">Couldn\'t end %1$s. Try again.</string>
     <string name="app_not_running">%1$s is no longer running. Go back to the list.</string>
+
+    <string name="wakelocks_title">Wakelocks</string>
+    <string name="wakelocks_none">Nothing is keeping the PC awake.</string>
+    <string name="wakelock_source_system">System</string>
+    <string name="wakelock_source_kernel">Kernel</string>
 </resources>

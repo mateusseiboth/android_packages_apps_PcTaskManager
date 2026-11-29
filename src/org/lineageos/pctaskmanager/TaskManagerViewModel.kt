@@ -23,6 +23,7 @@ import org.lineageos.pctaskmanager.core.SortField
 import org.lineageos.pctaskmanager.core.SortOrder
 import org.lineageos.pctaskmanager.core.TaskManagerEngine
 import org.lineageos.pctaskmanager.core.TaskManagerState
+import org.lineageos.pctaskmanager.core.Wakelock
 
 /** What the user picked: the table order, the open app and the app that could not be ended. */
 data class Controls(
@@ -33,6 +34,9 @@ data class Controls(
 )
 
 data class Reading(val state: TaskManagerState, val cpuModel: CpuModel)
+
+/** A wakelock with the owner's label, when it has one. */
+data class WakelockRow(val wakelock: Wakelock, val owner: String?)
 
 data class TaskManagerUi(val reading: Reading? = null, val controls: Controls = Controls()) {
     val sortedApps get() = reading?.state?.apps?.let(controls.sortOrder::sort).orEmpty()
@@ -62,6 +66,16 @@ class TaskManagerViewModel(application: Application) : AndroidViewModel(applicat
 
     val ui: StateFlow<TaskManagerUi> = combine(readings, controls, ::TaskManagerUi)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), TaskManagerUi())
+
+    private val wakelockReader = WakelockReader(application)
+
+    /** What keeps the system awake, read at the same pace as the processes. */
+    val wakelocks: StateFlow<List<WakelockRow>> = flow {
+        while (true) {
+            emit(wakelockReader.readAll().map { WakelockRow(it, wakelockReader.findOwner(it.uid)) })
+            delay(REFRESH_MILLIS)
+        }
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
 
     fun findIcon(packageName: String): Bitmap? = catalog.findIcon(packageName)
 

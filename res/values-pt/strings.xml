@@ -30,4 +30,9 @@
     <string name="end_task">Encerrar tarefa</string>
     <string name="end_task_failed">Não foi possível encerrar %1$s. Tente de novo.</string>
     <string name="app_not_running">%1$s não está mais em execução. Volte para a lista.</string>
+
+    <string name="wakelocks_title">Wakelocks</string>
+    <string name="wakelocks_none">Nada está mantendo o PC ligado.</string>
+    <string name="wakelock_source_system">Sistema</string>
+    <string name="wakelock_source_kernel">Kernel</string>
 </resources>

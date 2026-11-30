@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.ParcelFileDescriptor
 import android.os.ServiceManager
+import android.os.UserHandle
 import java.io.File
 import java.io.IOException
 import org.lineageos.pctaskmanager.core.Wakelock
@@ -18,9 +19,16 @@ class WakelockReader(context: Context) {
 
     fun readAll(): List<Wakelock> = (readFramework() + readKernel()).sortedByDescending { it.activeMillis }
 
-    /** The owner of [uid] as a label: the app's, or the uid's name for system processes. */
+    /**
+     * The owner of [uid] as a label: the app's, or the uid's name for system processes. Asked for as the same app
+     * of this user: system processes run as user 0, and asking about another user's uid needs a permission.
+     */
     fun findOwner(uid: Int): String? {
         if (uid < 0) return null
+        return runCatching { readOwner(UserHandle.getUid(UserHandle.myUserId(), UserHandle.getAppId(uid))) }.getOrNull()
+    }
+
+    private fun readOwner(uid: Int): String? {
         val packages = packageManager.getPackagesForUid(uid).orEmpty()
         val label = packages.firstOrNull()?.let(::readLabel)
         return label ?: packageManager.getNameForUid(uid)

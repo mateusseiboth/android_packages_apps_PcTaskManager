@@ -35,4 +35,9 @@
     <string name="wakelocks_none">Nada está mantendo o PC ligado.</string>
     <string name="wakelock_source_system">Sistema</string>
     <string name="wakelock_source_kernel">Kernel</string>
+    <string name="loading">Lendo os processos</string>
+    <string name="of_total">de %1$s</string>
+    <string name="axis_percent">%1$d %%</string>
+    <string name="chart_start">Há 2 min</string>
+    <string name="chart_now">Agora</string>
 </resources>

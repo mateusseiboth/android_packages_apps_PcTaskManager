@@ -6,8 +6,13 @@ Kotlin and Jetpack Compose (Material 3, wallpaper colors).
 
 ## What it shows
 
-- **CPU & memory**: the processor model and thread count, a chart of the last 60 samples (user and system
-  CPU, refreshed every 2 seconds), and stacked bars for memory (used, buffers, cached, free) and swap.
+The window follows the system's wallpaper colors, light or dark. On top, the processor model and four
+summary cards: CPU usage (with a small trend line), memory and swap used of the total (with bars) and the
+number of tasks. Below them, in rounded cards:
+
+- **CPU & memory**: a chart of the last 60 samples (user and system CPU as smooth filled curves over a grid
+  with percent and time labels, refreshed every 2 seconds) beside the memory card (used of total, a stacked
+  bar of used, buffers, cached and free, and the same for swap). They stack on a narrow window.
 - **Wakelocks**: what keeps the PC awake right now, under the CPU & memory panel: the framework's
   partial wakelocks (name, owner app or uid, time held) and the kernel's active wakeup sources. Refreshed
   every 2 seconds. Empty when nothing holds the system awake.
@@ -16,7 +21,10 @@ Kotlin and Jetpack Compose (Material 3, wallpaper colors).
   since the last sample), memory (resident set) and CPU time. Every header sorts; clicking it again flips
   the direction. Numbers follow the user's language ("3,14 %" in Portuguese, "3.14 %" in
   English).
-- **App page**: the app's totals, each of its processes as `name (pid)`, and **End task**
+  Each row has the app's icon (or the first letter of its name) and a small bar under the CPU share; the
+  column titles stay on top while the list scrolls.
+- **App page**: the app's icon and name, summary cards with its totals (CPU usage, memory, CPU time,
+  processes), each of its processes as `name (pid)`, and **End task**
   (`ActivityManager.forceStopPackage`, like Settings' "Force stop"). Native processes and the packages the
   system needs running (`android`, SystemUI, Phone, the task manager itself) cannot be ended.
 - A **Settings > Apps** tile ("Task Manager").

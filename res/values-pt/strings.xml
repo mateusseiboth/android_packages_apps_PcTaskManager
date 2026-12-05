@@ -70,8 +70,8 @@
     <string name="perf_disk">Disco (%1$s)</string>
     <string name="perf_network">Rede (%1$s)</string>
     <string name="perf_gpu">GPU</string>
-<string name="perf_overview">Visão geral</string>
-<string name="perf_overview_count">%1$d recursos</string>
+    <string name="perf_overview">Visão geral</string>
+    <string name="perf_overview_count">%1$d recursos</string>
     <string name="perf_receive_send">Recebe %1$s, envia %2$s</string>
     <string name="fact_utilization">Utilização</string>
     <string name="fact_speed">Velocidade</string>

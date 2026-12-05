@@ -3,7 +3,11 @@ package org.lineageos.pctaskmanager.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.DeveloperBoard
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Memory
@@ -28,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -48,12 +54,17 @@ private val WIDE_PERFORMANCE = 900.dp
 private val LIST_WIDTH = 320.dp
 private const val CPU_ID = "cpu"
 private const val MEMORY_ID = "memory"
+private const val OVERVIEW_ID = "overview"
+private val OVERVIEW_CARD_WIDTH = 200.dp
+private const val OVERVIEW_MIN_COLUMNS = 2
+private const val OVERVIEW_MAX_COLUMNS = 4
 
 /** One measured resource: its row in the list on the left and the detail card on the right. */
 private class Resource(
     val id: String,
     val title: String,
     val subtitle: String,
+    val value: String,
     val icon: ImageVector,
     val accent: Accent,
     val color: Color,
@@ -65,8 +76,9 @@ private class Resource(
 @Composable
 fun PerformancePage(ui: TaskManagerUi) {
     val reading = ui.reading ?: return LoadingState(stringResource(R.string.loading))
-    val resources = buildResources(reading)
-    var selectedId by rememberSaveable { mutableStateOf(CPU_ID) }
+    var selectedId by rememberSaveable { mutableStateOf(OVERVIEW_ID) }
+    val measured = buildResources(reading)
+    val resources = listOf(overviewResource(measured) { selectedId = it }) + measured
     val selected = resources.firstOrNull { it.id == selectedId } ?: resources.first()
     ScrollingPage {
         PageHeader(
@@ -87,6 +99,47 @@ fun PerformancePage(ui: TaskManagerUi) {
             }
         }
     }
+}
+
+/** The first entry: every resource as a live card; a click opens that resource's detail. */
+@Composable
+private fun overviewResource(resources: List<Resource>, onSelect: (String) -> Unit) = Resource(
+    OVERVIEW_ID,
+    stringResource(R.string.perf_overview),
+    stringResource(R.string.perf_overview_count, resources.size),
+    "",
+    Icons.Outlined.Dashboard,
+    Accent.PRIMARY,
+    MaterialTheme.colorScheme.primary,
+    emptyList(),
+) { modifier -> OverviewGrid(resources, modifier, onSelect) }
+
+@Composable
+private fun OverviewGrid(resources: List<Resource>, modifier: Modifier, onSelect: (String) -> Unit) {
+    BoxWithConstraints(modifier) {
+        val columns = (maxWidth / OVERVIEW_CARD_WIDTH).toInt().coerceIn(OVERVIEW_MIN_COLUMNS, OVERVIEW_MAX_COLUMNS)
+        Column(verticalArrangement = Arrangement.spacedBy(GAP)) {
+            resources.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(GAP)) {
+                    row.forEach { OverviewCard(it, Modifier.weight(1f).fillMaxHeight()) { onSelect(it.id) } }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverviewCard(resource: Resource, modifier: Modifier, onClick: () -> Unit) {
+    StatCard(
+        label = resource.title,
+        value = resource.value,
+        icon = resource.icon,
+        accent = resource.accent,
+        modifier = modifier.clip(CARD_SHAPE).clickable(onClick = onClick),
+        caption = resource.subtitle,
+        footer = { Sparkline(resource.points, resource.color) },
+    )
 }
 
 @Composable
@@ -135,6 +188,7 @@ private fun cpuResource(reading: Reading): Resource {
         CPU_ID,
         stringResource(R.string.column_cpu_short),
         listOf(formats.formatPercent(state.cpuUsage.totalPercent), formats.formatSpeed(state.performance.speedMhz)).joinToString(SEPARATOR),
+        formats.formatPercent(state.cpuUsage.totalPercent),
         Icons.Outlined.DeveloperBoard,
         Accent.PRIMARY,
         colors.primary,
@@ -185,6 +239,7 @@ private fun memoryResource(reading: Reading): Resource {
         MEMORY_ID,
         stringResource(R.string.tab_memory),
         formats.formatMemory(bar.usedKb) + " " + stringResource(R.string.of_total, formats.formatMemory(bar.totalKb)),
+        formats.formatMemory(bar.usedKb),
         Icons.Outlined.Memory,
         Accent.SECONDARY,
         MaterialTheme.colorScheme.secondary,
@@ -228,6 +283,7 @@ private fun diskResource(disk: DiskState): Resource {
         "disk:${disk.name}",
         stringResource(R.string.perf_disk, disk.name),
         listOf(formats.formatPercent(disk.activePercent), formats.formatRate(disk.readBytesPerSecond + disk.writeBytesPerSecond)).joinToString(SEPARATOR),
+        formats.formatPercent(disk.activePercent),
         Icons.Outlined.Storage,
         Accent.TERTIARY,
         MaterialTheme.colorScheme.tertiary,
@@ -285,6 +341,7 @@ private fun networkResource(network: NetworkState): Resource {
         "net:${network.name}",
         stringResource(R.string.perf_network, network.name),
         stringResource(R.string.perf_receive_send, formats.formatRate(network.receiveBytesPerSecond), formats.formatRate(network.sendBytesPerSecond)),
+        formats.formatRate(network.receiveBytesPerSecond + network.sendBytesPerSecond),
         Icons.Outlined.Lan,
         Accent.PRIMARY,
         MaterialTheme.colorScheme.primary,
@@ -327,6 +384,7 @@ private fun gpuResource(gpu: GpuState): Resource {
     return Resource(
         "gpu",
         stringResource(R.string.perf_gpu),
+        formats.formatPercent(gpu.busyPercent),
         formats.formatPercent(gpu.busyPercent),
         Icons.Outlined.Tv,
         Accent.SECONDARY,

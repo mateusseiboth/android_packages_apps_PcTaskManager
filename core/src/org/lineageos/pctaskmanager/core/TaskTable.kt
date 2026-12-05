@@ -6,6 +6,12 @@ interface TableRow {
     val cpuPercent: Double
     val memoryKb: Long
     val cpuTicks: Long
+
+    /** Bytes per second read and written; -1 when the system does not tell. */
+    val diskBytesPerSecond: Long get() = -1L
+
+    /** Bytes per second sent and received; -1 when the system does not tell. */
+    val networkBytesPerSecond: Long get() = -1L
 }
 
 data class ProcessRow(
@@ -14,6 +20,10 @@ data class ProcessRow(
     override val cpuPercent: Double,
     override val memoryKb: Long,
     override val cpuTicks: Long,
+    val uid: Int = -1,
+    val state: Char = '?',
+    val threads: Int = 0,
+    override val diskBytesPerSecond: Long = -1L,
 ) : TableRow {
     override val label get() = name
 }
@@ -24,10 +34,13 @@ data class AppEntry(
     override val label: String,
     val packageName: String?,
     val processes: List<ProcessRow>,
+    override val networkBytesPerSecond: Long = -1L,
 ) : TableRow {
     override val cpuPercent get() = processes.sumOf { it.cpuPercent }
     override val memoryKb get() = processes.sumOf { it.memoryKb }
     override val cpuTicks get() = processes.sumOf { it.cpuTicks }
+    override val diskBytesPerSecond: Long
+        get() = processes.map { it.diskBytesPerSecond }.filter { it >= 0 }.takeIf { it.isNotEmpty() }?.sum() ?: -1L
 }
 
 enum class SortField(val firstDirection: SortDirection, val comparator: Comparator<TableRow>) {
@@ -35,6 +48,8 @@ enum class SortField(val firstDirection: SortDirection, val comparator: Comparat
     CPU(SortDirection.DESCENDING, compareBy { it.cpuPercent }),
     MEMORY(SortDirection.DESCENDING, compareBy { it.memoryKb }),
     CPU_TIME(SortDirection.DESCENDING, compareBy { it.cpuTicks }),
+    DISK(SortDirection.DESCENDING, compareBy { it.diskBytesPerSecond }),
+    NETWORK(SortDirection.DESCENDING, compareBy { it.networkBytesPerSecond }),
 }
 
 enum class SortDirection(val orient: (Comparator<TableRow>) -> Comparator<TableRow>) {

@@ -4,7 +4,9 @@
     <privapp-permissions package="org.lineageos.pctaskmanager">
         <!-- End task. -->
         <permission name="android.permission.FORCE_STOP_PACKAGES" />
-        <!-- Wakelocks: read the power manager's dump. -->
+        <!-- Startup apps: turn an app's boot receivers off and on. -->
+        <permission name="android.permission.CHANGE_COMPONENT_ENABLED_STATE" />
+        <!-- Wakelocks and Services: read the power and activity managers' dumps. -->
         <permission name="android.permission.DUMP" />
     </privapp-permissions>
 </permissions>

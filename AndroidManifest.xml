@@ -11,7 +11,10 @@
     <!-- End task: ActivityManager.forceStopPackage. -->
     <uses-permission android:name="android.permission.FORCE_STOP_PACKAGES" />
 
-    <!-- Wakelocks: the power manager's dump. -->
+    <!-- Startup apps: turn an app's boot receivers off and on. -->
+    <uses-permission android:name="android.permission.CHANGE_COMPONENT_ENABLED_STATE" />
+
+    <!-- Wakelocks and Services: the power and activity managers' dumps. -->
     <uses-permission android:name="android.permission.DUMP" />
 
     <application

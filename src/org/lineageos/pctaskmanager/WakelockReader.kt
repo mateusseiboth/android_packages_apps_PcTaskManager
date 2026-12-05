@@ -2,8 +2,6 @@ package org.lineageos.pctaskmanager
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.ParcelFileDescriptor
-import android.os.ServiceManager
 import android.os.UserHandle
 import java.io.File
 import java.io.IOException
@@ -39,15 +37,7 @@ class WakelockReader(context: Context) {
     private fun readKernel(): List<Wakelock> =
         KERNEL_TABLES.firstNotNullOfOrNull(::readText)?.let(WakelockParser::parseKernel).orEmpty()
 
-    /** Like `dumpsys power`: the service writes into a pipe, which is read until it closes. */
-    private fun dumpPower(): String = try {
-        val service = ServiceManager.getService("power") ?: return ""
-        val (reader, writer) = ParcelFileDescriptor.createPipe()
-        writer.use { service.dumpAsync(it.fileDescriptor, emptyArray()) }
-        ParcelFileDescriptor.AutoCloseInputStream(reader).use { it.readBytes().decodeToString() }
-    } catch (_: Exception) {
-        ""
-    }
+    private fun dumpPower(): String = SystemDump.read("power")
 
     private fun readText(path: String): String? = try {
         File(path).readText()

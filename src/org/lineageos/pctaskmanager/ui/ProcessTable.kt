@@ -46,13 +46,13 @@ private class ValueColumn(val field: SortField, val label: Int, val format: Form
 private val VALUE_COLUMNS = listOf(
     ValueColumn(SortField.CPU, R.string.column_cpu) { row, _ -> formatPercent(row.cpuPercent) },
     ValueColumn(SortField.MEMORY, R.string.column_memory) { row, _ -> formatMemory(row.memoryKb) },
+    ValueColumn(SortField.DISK, R.string.column_disk) { row, _ -> formatRate(row.diskBytesPerSecond.toDouble()) },
+    ValueColumn(SortField.NETWORK, R.string.column_network) { row, _ -> formatRate(row.networkBytesPerSecond.toDouble()) },
     ValueColumn(SortField.CPU_TIME, R.string.column_cpu_time) { row, hz -> formatCpuTime(row.cpuTicks, hz) },
 )
 
-private val DIRECTION_TEXTS = mapOf(SortDirection.ASCENDING to R.string.sort_ascending, SortDirection.DESCENDING to R.string.sort_descending)
-private val DIRECTION_ICONS = mapOf(SortDirection.ASCENDING to Icons.Filled.ArrowUpward, SortDirection.DESCENDING to Icons.Filled.ArrowDownward)
 
-private val VALUE_WIDTH = 128.dp
+private val VALUE_WIDTH = 104.dp
 private val ICON_SIZE = 36.dp
 
 /** The table's title row: its icon tile, its name and how many rows it has. The card starts here. */
@@ -109,36 +109,18 @@ private fun TableHeaderRow(nameLabel: String, order: SortOrder, onHeaderClick: (
 
 @Composable
 private fun HeaderCell(text: String, field: SortField, order: SortOrder, onClick: (SortField) -> Unit, modifier: Modifier, arrangement: Arrangement.Horizontal) {
-    val isSorted = order.field == field
-    val color = MaterialTheme.colorScheme.primary.takeIf { isSorted } ?: MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        modifier.clip(PILL_SHAPE).clickable { onClick(field) }.padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = arrangement,
-    ) {
-        Text(
-            text,
-            Modifier.weight(1f, fill = false),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold.takeIf { isSorted } ?: FontWeight.Medium,
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        SortArrow(order.direction.takeIf { isSorted })
-    }
+    HeaderButton(text, order.direction.takeIf { order.field == field }, { onClick(field) }, modifier, arrangement)
 }
 
+/** A line that names a group of rows inside the table's card, with how many it holds. */
 @Composable
-private fun SortArrow(direction: SortDirection?) {
-    val shown = direction ?: return
-    val description = stringResource(R.string.sort_direction, stringResource(DIRECTION_TEXTS.getValue(shown)))
-    Icon(
-        DIRECTION_ICONS.getValue(shown),
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp).size(16.dp).semantics { contentDescription = description },
-    )
+fun GroupLabel(title: String, count: Int) {
+    CardSegment(isFirst = false, isLast = false) {
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 14.dp, end = 12.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            Text("($count)", style = MaterialTheme.typography.titleSmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 /**

@@ -6,27 +6,33 @@ Kotlin and Jetpack Compose (Material 3, wallpaper colors).
 
 ## What it shows
 
-The window follows the system's wallpaper colors, light or dark. On top, the processor model and four
-summary cards: CPU usage (with a small trend line), memory and swap used of the total (with bars) and the
-number of tasks. Below them, in rounded cards:
+The window follows the system's wallpaper colors, light or dark. A sidebar (a rail on a narrow window) holds
+seven pages, like a desktop task manager. Ctrl+1 to Ctrl+7 jump to a page, Ctrl+Tab and Ctrl+Shift+Tab
+move to the next and previous one.
 
-- **CPU & memory**: a chart of the last 60 samples (user and system CPU as smooth filled curves over a grid
-  with percent and time labels, refreshed every 2 seconds) beside the memory card (used of total, a stacked
-  bar of used, buffers, cached and free, and the same for swap). They stack on a narrow window.
-- **Wakelocks**: what keeps the PC awake right now, under the CPU & memory panel: the framework's
-  partial wakelocks (name, owner app or uid, time held) and the kernel's active wakeup sources. Refreshed
-  every 2 seconds. Empty when nothing holds the system awake.
-- **Processes**: one row per app with all its processes added up (`package` and `package:suffix`), and one
-  row per process that belongs to no app (native daemons). Columns: CPU usage (share of the whole machine
-  since the last sample), memory (resident set) and CPU time. Every header sorts; clicking it again flips
-  the direction. Numbers follow the user's language ("3,14 %" in Portuguese, "3.14 %" in
-  English).
-  Each row has the app's icon (or the first letter of its name) and a small bar under the CPU share; the
-  column titles stay on top while the list scrolls.
-- **App page**: the app's icon and name, summary cards with its totals (CPU usage, memory, CPU time,
-  processes), each of its processes as `name (pid)`, and **End task**
-  (`ActivityManager.forceStopPackage`, like Settings' "Force stop"). Native processes and the packages the
-  system needs running (`android`, SystemUI, Phone, the task manager itself) cannot be ended.
+- **Processes**: summary cards (CPU with a trend line, memory, swap, tasks), then one row per app with all
+  its processes added up (`package` and `package:suffix`), split in "Apps" and "Background processes"
+  (native daemons with no package). Columns: CPU, memory, disk (read plus write per second, from
+  `/proc/<pid>/io`), network (per app uid, from `TrafficStats`) and CPU time. Every header sorts. A click on an
+  app opens its page: totals, each process as `name (pid)` and **End task**
+  (`ActivityManager.forceStopPackage`). Native processes and the packages the system needs running cannot be
+  ended. A dash in disk or network means the system does not give that number for the row.
+- **Performance**: a list of CPU, memory, each disk, each network interface and the GPU (only where the driver
+  reports a load, for example amdgpu), each with a live mini graph; the selected one opens a large graph and
+  its details. CPU: user and system curves, speed, highest speed, cores, logical processors, processes,
+  threads, uptime. Memory: the used, buffers, cached and free breakdown and swap. Disk: active time and the
+  read and write rates. Network: receive and send rates. GPU: load and video memory.
+- **App history**: CPU time of each app since the window opened (kept after the app closes) and the network
+  data of its uid since the PC started.
+- **Startup apps**: the apps with a receiver for the boot broadcast, with a switch that disables or enables
+  those receivers (`CHANGE_COMPONENT_ENABLED_STATE`). The task manager itself and the packages the system needs
+  have the switch off.
+- **Users**: one card per user (the headless system user 0 and the person's own, for example 10), with its
+  apps, processes, CPU and memory.
+- **Details**: the raw process list (name, PID, state, user as `u10_a45`, CPU, memory, threads), sortable.
+- **Services**: the running services (from the activity manager's dump) with PID, foreground or background and
+  how long they have run, then **Wakelocks**: what keeps the PC awake right now, the framework's partial
+  wakelocks (name, owner app or uid, time held) and the kernel's active wakeup sources.
 - A **Settings > Apps** tile ("Task Manager").
 
 ## Where the numbers come from
@@ -39,6 +45,10 @@ declares the signature permission `org.lineageos.pctaskmanager.permission.READ_P
 `etc/pctaskmanager-readproc.xml` (system_ext `etc/permissions`) maps it to the `readproc` group, so its
 process starts with that group.
 
+Disk and network use `/proc/diskstats` (whole disks only) and `/proc/net/dev` (without loopback), the clock
+speed `/proc/cpuinfo`, uptime `/proc/uptime` and the GPU `/sys/class/drm/card*/device/gpu_busy_percent`.
+The services come from the activity manager's `services` dump, read like the power dump below.
+
 The wakelocks come from `dumpsys power` (the app dumps the `power` service itself with the privileged
 `android.permission.DUMP`, listed in `etc/privapp-permissions-pctaskmanager.xml`) and from
 `/sys/kernel/debug/wakeup_sources` (or `/d/wakeup_sources`); the kernel part stays empty where debugfs is
@@ -50,7 +60,9 @@ not readable by the app.
   `MemInfo`/`MemoryBar`, `CpuModel`, `TaskManagerEngine` (samples to screen state, app grouping, per
   process CPU share, history), `SortOrder`, `EndTaskPolicy`, `ChartScale`, `Formats` (number formats
   for a locale; the UI passes the current configuration's, `ui/UserFormats.kt`).
-- `core/` also has `WakelockParser` (the power dump and the wakeup_sources table).
+- `core/` also has `WakelockParser` (the power dump and the wakeup_sources table), `Performance.kt` (disk,
+  network, CPU speed and GPU readings, rates and histories), `Inventory.kt` (app usage history, users,
+  uid names, services parser, details order).
 - `src/`: `WakelockReader`, `TaskManagerViewModel` (samples while the screen is visible), `ProcFileSource`,
   `PackageAppCatalog` (labels and icons), `AppEnder`, and the Compose UI in `ui/`.
 
@@ -75,8 +87,9 @@ In Soong: `PcTaskManagerCoreTests` (`java_test_host`, `atest`-able).
 - Not built or run on a device yet: only the host tests and the Compose typecheck have run.
 - SELinux: the device is permissive. Enforcing needs read access from `platform_app` (or a dedicated
   domain) to `/proc/<pid>` of other domains; the rules are not written.
-- Network and disk columns, and GPU usage, are not shown.
-- Processes of other users (work profile) are grouped like any other process; there is no per user split.
+- GPU: Intel and virtual GPUs expose no load in sysfs, so the GPU entry is absent there. Per app network and
+  disk columns show a dash where the system hides the counters (another uid's traffic, `/proc/<pid>/io`).
+- App history starts when the window opens; it keeps no data between runs.
 - Search and multiple selection in the table.
 
 ## Screenshots

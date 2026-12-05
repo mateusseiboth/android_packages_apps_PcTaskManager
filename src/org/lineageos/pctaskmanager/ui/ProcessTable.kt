@@ -47,7 +47,7 @@ private val DIRECTION_TEXTS = mapOf(SortDirection.ASCENDING to R.string.sort_asc
 private val DIRECTION_ICONS = mapOf(SortDirection.ASCENDING to Icons.Filled.ArrowUpward, SortDirection.DESCENDING to Icons.Filled.ArrowDownward)
 
 private val VALUE_WIDTH = 132.dp
-val ROW_MIN_HEIGHT = 80.dp
+val ROW_MIN_HEIGHT = 68.dp
 
 /** The header: the name column and the number columns, each one sorts the table. */
 @Composable
@@ -63,7 +63,13 @@ fun TableHeaderRow(nameLabel: String, order: SortOrder, onHeaderClick: (SortFiel
 @Composable
 private fun HeaderCell(text: String, field: SortField, order: SortOrder, onClick: (SortField) -> Unit, modifier: Modifier, align: TextAlign) {
     Row(modifier.clickable { onClick(field) }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, textAlign = align)
+        Text(
+            text,
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = align,
+        )
         SortArrow(order.direction.takeIf { order.field == field })
     }
 }

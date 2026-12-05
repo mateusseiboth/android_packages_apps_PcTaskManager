@@ -6,12 +6,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -48,13 +51,26 @@ fun Page(content: LazyListScope.() -> Unit) {
     )
 }
 
+/** Shown until the first reading arrives. */
+@Composable
+private fun LoadingPage() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+}
+
 @Composable
 private fun ListPage(ui: TaskManagerUi, viewModel: TaskManagerViewModel) {
-    val reading = ui.reading ?: return
+    val reading = ui.reading ?: return LoadingPage()
     val apps = ui.sortedApps
     val taskLabel = stringResource(R.string.column_task)
     val wakelocks by viewModel.wakelocks.collectAsStateWithLifecycle()
     Page {
+        item {
+            Text(
+                stringResource(R.string.app_name),
+                modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        }
         item { ResourcePanel(reading) }
         wakelockSection(wakelocks)
         item { SubTitle(stringResource(R.string.processes_title)) }

@@ -1,7 +1,10 @@
 package org.lineageos.pctaskmanager.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,12 +23,20 @@ import org.lineageos.pctaskmanager.Reading
 import org.lineageos.pctaskmanager.core.MemoryBar
 
 private const val HISTORY_CAPACITY = 60
+private val WIDE_PANEL = 840.dp
 
 /** "CPU & memory": the CPU chart, then the memory and swap bars side by side. */
 @Composable
 fun ResourcePanel(reading: Reading) {
     SubTitle(stringResource(R.string.cpu_memory_title))
-    SurfaceGroup(rows = listOf({ CpuCard(reading) }, { MemoryCard(reading) }))
+    BoxWithConstraints {
+        val cards = listOf<@Composable ColumnScope.() -> Unit>({ CpuCard(reading) }, { MemoryCard(reading) })
+        // A wide window puts the CPU and the memory side by side; a narrow one stacks them.
+        if (maxWidth < WIDE_PANEL) return@BoxWithConstraints SurfaceGroup(rows = cards)
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            cards.forEach { card -> GroupRow(0, 1, Modifier.weight(1f).fillMaxHeight(), card) }
+        }
+    }
 }
 
 @Composable

@@ -17,11 +17,12 @@ move to the next and previous one.
   app opens its page: totals, each process as `name (pid)` and **End task**
   (`ActivityManager.forceStopPackage`). Native processes and the packages the system needs running cannot be
   ended. A dash in disk or network means the system does not give that number for the row.
-- **Performance**: a list of CPU, memory, each disk, each network interface and the GPU (only where the driver
-  reports a load, for example amdgpu), each with a live mini graph; the selected one opens a large graph and
+- **Performance**: a list of CPU, memory, each disk, each network interface and the GPU (the first card with a
+  load, else the first card with a vendor id), each with a live mini graph; the selected one opens a large graph and
   its details. CPU: user and system curves, speed, highest speed, cores, logical processors, processes,
   threads, uptime. Memory: the used, buffers, cached and free breakdown and swap. Disk: active time and the
-  read and write rates. Network: receive and send rates. GPU: load and video memory.
+  read and write rates. Network: receive and send rates. GPU: load, temperature, video memory and driver, each where
+  the driver reports it.
 - **App history**: CPU time of each app since the window opened (kept after the app closes) and the network
   data of its uid since the PC started.
 - **Startup apps**: the apps with a receiver for the boot broadcast, with a switch that disables or enables
@@ -46,7 +47,8 @@ declares the signature permission `org.lineageos.pctaskmanager.permission.READ_P
 process starts with that group.
 
 Disk and network use `/proc/diskstats` (whole disks only) and `/proc/net/dev` (without loopback), the clock
-speed `/proc/cpuinfo`, uptime `/proc/uptime` and the GPU `/sys/class/drm/card*/device/gpu_busy_percent`.
+speed `/proc/cpuinfo`, uptime `/proc/uptime` and the GPU `/sys/class/drm/card*/device` (`gpu_busy_percent`, `mem_info_vram_*`, `uevent`,
+`hwmon/hwmon*/temp1_input`).
 The services come from the activity manager's `services` dump, read like the power dump below.
 
 The wakelocks come from `dumpsys power` (the app dumps the `power` service itself with the privileged
@@ -87,7 +89,8 @@ In Soong: `PcTaskManagerCoreTests` (`java_test_host`, `atest`-able).
 - Not built or run on a device yet: only the host tests and the Compose typecheck have run.
 - SELinux: the device is permissive. Enforcing needs read access from `platform_app` (or a dedicated
   domain) to `/proc/<pid>` of other domains; the rules are not written.
-- GPU: Intel and virtual GPUs expose no load in sysfs, so the GPU entry is absent there. Per app network and
+- GPU: i915 and nouveau expose no load or video memory in sysfs: their GPU shows without a graph, with its
+  temperature (hwmon) and driver. A card with no vendor id (simpledrm) is absent. Per app network and
   disk columns show a dash where the system hides the counters (another uid's traffic, `/proc/<pid>/io`).
 - App history starts when the window opens; it keeps no data between runs.
 - Search and multiple selection in the table.

@@ -49,6 +49,7 @@ import org.lineageos.pctaskmanager.core.Formats
 import org.lineageos.pctaskmanager.core.GpuState
 import org.lineageos.pctaskmanager.core.NetworkState
 import org.lineageos.pctaskmanager.core.RateScale
+import kotlin.math.roundToInt
 
 private val WIDE_PERFORMANCE = 900.dp
 private val LIST_WIDTH = 320.dp
@@ -381,11 +382,12 @@ private fun NetworkDetail(network: NetworkState, modifier: Modifier) {
 @Composable
 private fun gpuResource(gpu: GpuState): Resource {
     val formats = rememberFormats()
+    val value = gpu.busyPercent?.let { formats.formatPercent(it) } ?: gpu.temperatureCelsius?.let { formatCelsius(it) } ?: gpu.name
     return Resource(
         "gpu",
         stringResource(R.string.perf_gpu),
-        formats.formatPercent(gpu.busyPercent),
-        formats.formatPercent(gpu.busyPercent),
+        value,
+        value,
         Icons.Outlined.Tv,
         Accent.SECONDARY,
         MaterialTheme.colorScheme.secondary,
@@ -394,17 +396,31 @@ private fun gpuResource(gpu: GpuState): Resource {
 }
 
 @Composable
+private fun formatCelsius(celsius: Double) = stringResource(R.string.value_celsius, celsius.roundToInt())
+
+/** nouveau and i915 report no load: their GPU shows without a chart, with what the driver does report. */
+@Composable
 private fun GpuDetail(gpu: GpuState, modifier: Modifier) {
     val formats = rememberFormats()
     val memory = gpu.vramTotalKb.takeIf { it > 0 }?.let { formats.formatMemory(gpu.vramUsedKb) + " " + stringResource(R.string.of_total, formats.formatMemory(it)) }
+    val utilization = gpu.busyPercent?.let { formats.formatPercent(it) } ?: stringResource(R.string.gpu_load_not_reported)
     ContentCard(modifier, title = stringResource(R.string.perf_gpu), subtitle = gpu.name, icon = Icons.Outlined.Tv, accent = Accent.SECONDARY) {
-        AreaChart(
-            listOf(UnitSeries(buildUnitPoints(gpu.busyHistory), MaterialTheme.colorScheme.secondary)),
-            axisLabels = percentAxis(),
-            timeLabels = timeAxis(),
+        gpu.busyPercent?.let {
+            AreaChart(
+                listOf(UnitSeries(buildUnitPoints(gpu.busyHistory), MaterialTheme.colorScheme.secondary)),
+                axisLabels = percentAxis(),
+                timeLabels = timeAxis(),
+            )
+            DetailDivider()
+        }
+        FactGrid(
+            listOfNotNull(
+                stringResource(R.string.fact_utilization) to utilization,
+                gpu.temperatureCelsius?.let { stringResource(R.string.fact_temperature) to formatCelsius(it) },
+                memory?.let { stringResource(R.string.fact_video_memory) to it },
+                gpu.driver.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.fact_driver) to it },
+            ),
         )
-        DetailDivider()
-        FactGrid(listOfNotNull(stringResource(R.string.fact_utilization) to formats.formatPercent(gpu.busyPercent), memory?.let { stringResource(R.string.fact_video_memory) to it }))
     }
 }
 

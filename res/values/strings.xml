@@ -91,6 +91,10 @@
     <string name="fact_send">Send</string>
     <string name="fact_interface">Interface</string>
     <string name="fact_video_memory">Video memory</string>
+    <string name="fact_temperature">Temperature</string>
+    <string name="fact_driver">Driver</string>
+    <string name="gpu_load_not_reported">Not reported</string>
+    <string name="value_celsius">%1$d °C</string>
 
     <string name="status_running">Running</string>
     <string name="status_closed">Closed</string>

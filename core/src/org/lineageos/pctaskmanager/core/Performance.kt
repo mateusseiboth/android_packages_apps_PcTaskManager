@@ -8,8 +8,18 @@ data class DiskCounters(val name: String, val readBytes: Long, val writeBytes: L
 /** A network interface's counters from /proc/net/dev, since boot. */
 data class NetCounters(val name: String, val rxBytes: Long, val txBytes: Long)
 
-/** What the GPU driver exposes in sysfs; only drivers that report a load (amdgpu) have one. */
-data class GpuReading(val name: String, val busyPercent: Double, val vramUsedKb: Long, val vramTotalKb: Long)
+/**
+ * What the GPU driver exposes in sysfs. Only some drivers report a load (amdgpu) or video memory; nouveau and i915
+ * report neither, so [busyPercent] is null for them and the GPU still shows with its driver and temperature.
+ */
+data class GpuReading(
+    val name: String,
+    val busyPercent: Double?,
+    val vramUsedKb: Long,
+    val vramTotalKb: Long,
+    val driver: String = "",
+    val temperatureCelsius: Double? = null,
+)
 
 object DiskStats {
     private const val SECTOR_BYTES = 512L
@@ -53,23 +63,41 @@ object CpuSpeeds {
         .toList()
 }
 
-/** Reads the first DRM card that reports a load. */
+/**
+ * Reads the GPU: the first DRM card that reports a load, or else the first one with a vendor id. A card without a load
+ * (nouveau, i915) used to be skipped, and a PC with only such a GPU showed none (#229).
+ */
 class GpuReader(private val source: ProcSource) {
     private val vendors = mapOf("0x1002" to "AMD", "0x10de" to "NVIDIA", "0x8086" to "Intel")
 
-    fun read(): GpuReading? = (0 until MAX_CARDS).firstNotNullOfOrNull(::readCard)
+    fun read(): GpuReading? {
+        val cards = (0 until MAX_CARDS).mapNotNull(::readCard)
+        return cards.firstOrNull { it.busyPercent != null } ?: cards.firstOrNull()
+    }
 
     private fun readCard(index: Int): GpuReading? {
         val device = "/sys/class/drm/card$index/device"
-        val busy = source.read("$device/gpu_busy_percent")?.trim()?.toDoubleOrNull() ?: return null
-        val vendor = vendors[source.read("$device/vendor")?.trim()].orEmpty()
+        val vendorId = source.read("$device/vendor")?.trim() ?: return null
+        val busy = source.read("$device/gpu_busy_percent")?.trim()?.toDoubleOrNull()
         val used = source.read("$device/mem_info_vram_used")?.trim()?.toLongOrNull() ?: 0L
         val total = source.read("$device/mem_info_vram_total")?.trim()?.toLongOrNull() ?: 0L
-        return GpuReading("$vendor GPU".trim(), busy, used / 1024, total / 1024)
+        val name = "${vendors[vendorId].orEmpty()} GPU".trim()
+        return GpuReading(name, busy, used / 1024, total / 1024, readDriver(device), readTemperature(device))
     }
+
+    private fun readDriver(device: String): String = source.read("$device/uevent").orEmpty().lineSequence()
+        .firstOrNull { it.startsWith(DRIVER_KEY) }?.removePrefix(DRIVER_KEY)?.trim().orEmpty()
+
+    /** The hwmon folder's number differs between PCs: the first one with a temperature, in millidegrees. */
+    private fun readTemperature(device: String): Double? = (0 until MAX_HWMONS).firstNotNullOfOrNull { index ->
+        source.read("$device/hwmon/hwmon$index/temp1_input")?.trim()?.toDoubleOrNull()
+    }?.div(MILLIDEGREES)
 
     private companion object {
         const val MAX_CARDS = 4
+        const val MAX_HWMONS = 16
+        const val MILLIDEGREES = 1000.0
+        const val DRIVER_KEY = "DRIVER="
     }
 }
 
@@ -112,7 +140,15 @@ data class NetworkState(
     val sendHistory: List<Double>,
 )
 
-data class GpuState(val name: String, val busyPercent: Double, val busyHistory: List<Double>, val vramUsedKb: Long, val vramTotalKb: Long)
+data class GpuState(
+    val name: String,
+    val busyPercent: Double?,
+    val busyHistory: List<Double>,
+    val vramUsedKb: Long,
+    val vramTotalKb: Long,
+    val driver: String = "",
+    val temperatureCelsius: Double? = null,
+)
 
 /** The machine-wide numbers of the Performance page. */
 data class PerformanceState(
@@ -145,9 +181,19 @@ internal class PerformanceTracker(private val historySize: Int) {
             memoryHistory = trail("memory").add(memoryPercent),
             disks = sample.disks.map { diskState(before?.disks?.firstOrNull { old -> old.name == it.name }, it, seconds) },
             networks = sample.networks.map { networkState(before?.networks?.firstOrNull { old -> old.name == it.name }, it, seconds) },
-            gpu = sample.gpu?.let { GpuState(it.name, it.busyPercent, trail("gpu").add(it.busyPercent), it.vramUsedKb, it.vramTotalKb) },
+            gpu = sample.gpu?.let(::gpuState),
         )
     }
+
+    private fun gpuState(gpu: GpuReading) = GpuState(
+        gpu.name,
+        gpu.busyPercent,
+        gpu.busyPercent?.let { trail("gpu").add(it) }.orEmpty(),
+        gpu.vramUsedKb,
+        gpu.vramTotalKb,
+        gpu.driver,
+        gpu.temperatureCelsius,
+    )
 
     private fun diskState(old: DiskCounters?, now: DiskCounters, seconds: Double): DiskState {
         val read = rateOf(old?.readBytes, now.readBytes, seconds)

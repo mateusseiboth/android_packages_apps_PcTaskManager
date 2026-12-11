@@ -85,15 +85,26 @@ private object DirectLoad : GpuLoadStrategy {
  * The load is the share of the time between two readings that the counter did not advance. The per engine numbers of
  * /proc/<pid>/fdinfo (drm-engine-*) are not used: those files belong to each process's owner and an app cannot read them.
  */
-private class IdleResidencyLoad(private val counters: List<String>) : GpuLoadStrategy {
+private class IdleResidencyLoad(
+    private val counters: List<String>,
+    private val enableFlags: List<String> = emptyList(),
+) : GpuLoadStrategy {
     private val before = HashMap<String, IdleSample>()
+    private val moved = HashSet<String>()
 
     override fun read(source: ProcSource, card: String, nowMillis: Long): Double? {
+        if (isIdleStateOff(source, card)) return null
         val idleMillis = counters.firstNotNullOfOrNull { source.read("$card/$it")?.trim()?.toLongOrNull() } ?: return null
         val old = before.put(card, IdleSample(idleMillis, nowMillis)) ?: return null
+        if (idleMillis != old.idleMillis) moved.add(card)
+        // A counter that never advanced is an idle state that is off (i915.enable_rc6=0), not a GPU at 100%.
+        if (card !in moved) return null
         val elapsed = nowMillis - old.timeMillis
         return percentBusy(idleMillis - old.idleMillis, elapsed)
     }
+
+    private fun isIdleStateOff(source: ProcSource, card: String): Boolean =
+        enableFlags.firstNotNullOfOrNull { source.read("$card/$it")?.trim()?.toLongOrNull() } == 0L
 
     private fun percentBusy(idleDelta: Long, elapsed: Long): Double? {
         if (elapsed <= 0L || idleDelta < 0L) return null
@@ -116,7 +127,10 @@ class GpuReader(private val source: ProcSource) {
     // Per driver; the card's own file wins, so a driver not listed here still works when it has gpu_busy_percent.
     private val loadByDriver = mapOf(
         "amdgpu" to DirectLoad,
-        "i915" to IdleResidencyLoad(listOf("gt/gt0/rc6_residency_ms", "power/rc6_residency_ms")),
+        "i915" to IdleResidencyLoad(
+            listOf("gt/gt0/rc6_residency_ms", "power/rc6_residency_ms"),
+            listOf("gt/gt0/rc6_enable", "power/rc6_enable"),
+        ),
         "xe" to IdleResidencyLoad(listOf("device/tile0/gt0/gtidle/idle_residency_ms")),
     )
 

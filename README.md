@@ -48,7 +48,10 @@ process starts with that group.
 
 Disk and network use `/proc/diskstats` (whole disks only) and `/proc/net/dev` (without loopback), the clock
 speed `/proc/cpuinfo`, uptime `/proc/uptime` and the GPU `/sys/class/drm/card*/device` (`gpu_busy_percent`, `mem_info_vram_*`, `uevent`,
-`hwmon/hwmon*/temp1_input`).
+`hwmon/hwmon*/temp1_input`). The GPU load is chosen per driver (`GpuLoadStrategy`): amdgpu `gpu_busy_percent`; i915
+`gt/gt0/rc6_residency_ms` and xe `device/tile0/gt0/gtidle/idle_residency_ms`, idle time counters, so the load is
+100% minus the idle share between two samples (no privilege needed). The per engine DRM `fdinfo` of other
+processes is not read: those files are owner-only and need CAP_SYS_PTRACE.
 The services come from the activity manager's `services` dump, read like the power dump below.
 
 The wakelocks come from `dumpsys power` (the app dumps the `power` service itself with the privileged
@@ -89,8 +92,9 @@ In Soong: `PcTaskManagerCoreTests` (`java_test_host`, `atest`-able).
 - Not built or run on a device yet: only the host tests and the Compose typecheck have run.
 - SELinux: the device is permissive. Enforcing needs read access from `platform_app` (or a dedicated
   domain) to `/proc/<pid>` of other domains; the rules are not written.
-- GPU: i915 and nouveau expose no load or video memory in sysfs: their GPU shows without a graph, with its
-  temperature (hwmon) and driver. A card with no vendor id (simpledrm) is absent. Per app network and
+- GPU: nouveau (kernel 7.2) exports no load or video memory and no fdinfo: its GPU shows without a graph, with its
+  temperature (hwmon) and driver. i915 and xe have a load but no video memory in sysfs. The first reading after
+  start has no load yet (two samples are needed). A card with no vendor id (simpledrm) is absent. Per app network and
   disk columns show a dash where the system hides the counters (another uid's traffic, `/proc/<pid>/io`).
 - App history starts when the window opens; it keeps no data between runs.
 - Search and multiple selection in the table.

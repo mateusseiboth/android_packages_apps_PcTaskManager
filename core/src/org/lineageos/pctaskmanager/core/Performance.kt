@@ -9,8 +9,8 @@ data class DiskCounters(val name: String, val readBytes: Long, val writeBytes: L
 data class NetCounters(val name: String, val rxBytes: Long, val txBytes: Long)
 
 /**
- * What the GPU driver exposes in sysfs. Only some drivers report a load (amdgpu) or video memory; nouveau and i915
- * report neither, so [busyPercent] is null for them and the GPU still shows with its driver and temperature.
+ * What the GPU driver exposes in sysfs. amdgpu reports a load and video memory, i915 and xe a load worked out from their
+ * idle counter; nouveau reports neither, so [busyPercent] is null for it and the GPU still shows with its driver and temperature.
  */
 data class GpuReading(
     val name: String,
@@ -63,26 +63,78 @@ object CpuSpeeds {
         .toList()
 }
 
+/** One reading of a counter that grows while the GPU sits idle, in milliseconds, and when it was taken. */
+private data class IdleSample(val idleMillis: Long, val timeMillis: Long)
+
+/**
+ * How one driver tells how busy its GPU is, from files any app can read. [read] gets the card's folder (/sys/class/drm/cardN)
+ * and returns the load in percent, or null when the driver exposes nothing or there is no earlier reading to compare to.
+ */
+private fun interface GpuLoadStrategy {
+    fun read(source: ProcSource, card: String, nowMillis: Long): Double?
+}
+
+/** amdgpu reports the load itself. */
+private object DirectLoad : GpuLoadStrategy {
+    override fun read(source: ProcSource, card: String, nowMillis: Long): Double? =
+        source.read("$card/device/gpu_busy_percent")?.trim()?.toDoubleOrNull()
+}
+
+/**
+ * i915 and xe have no load file, but both count how long the GPU stayed idle (RC6 for i915, the GT idle state for xe).
+ * The load is the share of the time between two readings that the counter did not advance. The per engine numbers of
+ * /proc/<pid>/fdinfo (drm-engine-*) are not used: those files belong to each process's owner and an app cannot read them.
+ */
+private class IdleResidencyLoad(private val counters: List<String>) : GpuLoadStrategy {
+    private val before = HashMap<String, IdleSample>()
+
+    override fun read(source: ProcSource, card: String, nowMillis: Long): Double? {
+        val idleMillis = counters.firstNotNullOfOrNull { source.read("$card/$it")?.trim()?.toLongOrNull() } ?: return null
+        val old = before.put(card, IdleSample(idleMillis, nowMillis)) ?: return null
+        val elapsed = nowMillis - old.timeMillis
+        return percentBusy(idleMillis - old.idleMillis, elapsed)
+    }
+
+    private fun percentBusy(idleDelta: Long, elapsed: Long): Double? {
+        if (elapsed <= 0L || idleDelta < 0L) return null
+        return (PERCENT - PERCENT * idleDelta / elapsed).coerceIn(0.0, PERCENT)
+    }
+
+    private companion object {
+        const val PERCENT = 100.0
+    }
+}
+
 /**
  * Reads the GPU: the first DRM card that reports a load, or else the first one with a vendor id. A card without a load
- * (nouveau, i915) used to be skipped, and a PC with only such a GPU showed none (#229).
+ * (nouveau, which exports no counter in 7.2) used to be skipped, and a PC with only such a GPU showed none (#229).
+ * Keep one reader for the whole run: the idle counters need the earlier reading.
  */
 class GpuReader(private val source: ProcSource) {
     private val vendors = mapOf("0x1002" to "AMD", "0x10de" to "NVIDIA", "0x8086" to "Intel")
 
-    fun read(): GpuReading? {
-        val cards = (0 until MAX_CARDS).mapNotNull(::readCard)
+    // Per driver; the card's own file wins, so a driver not listed here still works when it has gpu_busy_percent.
+    private val loadByDriver = mapOf(
+        "amdgpu" to DirectLoad,
+        "i915" to IdleResidencyLoad(listOf("gt/gt0/rc6_residency_ms", "power/rc6_residency_ms")),
+        "xe" to IdleResidencyLoad(listOf("device/tile0/gt0/gtidle/idle_residency_ms")),
+    )
+
+    fun read(nowMillis: Long = 0L): GpuReading? {
+        val cards = (0 until MAX_CARDS).mapNotNull { readCard(it, nowMillis) }
         return cards.firstOrNull { it.busyPercent != null } ?: cards.firstOrNull()
     }
 
-    private fun readCard(index: Int): GpuReading? {
-        val device = "/sys/class/drm/card$index/device"
+    private fun readCard(index: Int, nowMillis: Long): GpuReading? {
+        val card = "/sys/class/drm/card$index"
+        val device = "$card/device"
         val vendorId = source.read("$device/vendor")?.trim() ?: return null
-        val busy = source.read("$device/gpu_busy_percent")?.trim()?.toDoubleOrNull()
+        val driver = readDriver(device)
+        val busy = (loadByDriver[driver] ?: DirectLoad).read(source, card, nowMillis)
         val used = source.read("$device/mem_info_vram_used")?.trim()?.toLongOrNull() ?: 0L
         val total = source.read("$device/mem_info_vram_total")?.trim()?.toLongOrNull() ?: 0L
         val name = "${vendors[vendorId].orEmpty()} GPU".trim()
-        return GpuReading(name, busy, used / 1024, total / 1024, readDriver(device), readTemperature(device))
+        return GpuReading(name, busy, used / 1024, total / 1024, driver, readTemperature(device))
     }
 
     private fun readDriver(device: String): String = source.read("$device/uevent").orEmpty().lineSequence()

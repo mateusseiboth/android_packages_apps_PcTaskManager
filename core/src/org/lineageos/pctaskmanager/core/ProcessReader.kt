@@ -77,7 +77,7 @@ class ProcessReader(private val source: ProcSource, private val uidBytes: (Int) 
             cpuMhz = CpuSpeeds.parse(source.read("/proc/cpuinfo").orEmpty()),
             disks = DiskStats.parse(source.read("/proc/diskstats").orEmpty()),
             networks = NetDev.parse(source.read("/proc/net/dev").orEmpty()),
-            gpu = gpuReader.read(),
+            gpu = gpuReader.read(nowMillis),
             uidNetBytes = readUidBytes(processes),
         )
     }

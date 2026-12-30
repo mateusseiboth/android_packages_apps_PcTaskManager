@@ -69,7 +69,7 @@
 
     <string name="perf_disk">Диск (%1$s)</string>
     <string name="perf_network">Сеть (%1$s)</string>
-    <string name="perf_gpu">ГП</string>
+    <string name="perf_gpu_numbered">ГП %1$d</string>
     <string name="perf_overview">Обзор</string>
     <string name="perf_overview_count">Ресурсов: %1$d</string>
     <string name="perf_receive_send">Приём %1$s, передача %2$s</string>

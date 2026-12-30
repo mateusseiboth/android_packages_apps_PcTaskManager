@@ -31,7 +31,7 @@ data class SystemSample(
     val cpuMhz: List<Double> = emptyList(),
     val disks: List<DiskCounters> = emptyList(),
     val networks: List<NetCounters> = emptyList(),
-    val gpu: GpuReading? = null,
+    val gpus: List<GpuReading> = emptyList(),
     /** Bytes sent and received since boot, by uid; a uid the system does not count is missing. */
     val uidNetBytes: Map<Int, Long> = emptyMap(),
 )
@@ -77,7 +77,7 @@ class ProcessReader(private val source: ProcSource, private val uidBytes: (Int) 
             cpuMhz = CpuSpeeds.parse(source.read("/proc/cpuinfo").orEmpty()),
             disks = DiskStats.parse(source.read("/proc/diskstats").orEmpty()),
             networks = NetDev.parse(source.read("/proc/net/dev").orEmpty()),
-            gpu = gpuReader.read(nowMillis),
+            gpus = gpuReader.read(nowMillis),
             uidNetBytes = readUidBytes(processes),
         )
     }

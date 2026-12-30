@@ -62,7 +62,7 @@
     <string name="column_start_at_boot">Uruchom przy starcie</string>
     <string name="perf_disk">Dysk (%1$s)</string>
     <string name="perf_network">Sieć (%1$s)</string>
-    <string name="perf_gpu">Karta graficzna</string>
+    <string name="perf_gpu_numbered">Karta graficzna %1$d</string>
     <string name="perf_overview">Przegląd</string>
     <string name="perf_overview_count">Liczba zasobów: %1$d</string>
     <string name="perf_receive_send">Odbieranie: %1$s, wysyłanie: %2$s</string>

@@ -17,13 +17,13 @@ move to the next and previous one.
   app opens its page: totals, each process as `name (pid)` and **End task**
   (`ActivityManager.forceStopPackage`). Native processes and the packages the system needs running cannot be
   ended. A dash in disk or network means the system does not give that number for the row.
-- **Performance**: a list of CPU, memory, each disk, each network interface and the GPU (the first card with a
-  load, else the first card with a vendor id), each with a live mini graph; the selected one opens a large graph and
-  its details. CPU: user and system curves, speed, highest speed, cores, logical processors, processes,
-  threads, uptime. Memory: the used, buffers, cached and free breakdown and swap. Disk: active time and the
-  read and write rates. Network: receive and send rates. GPU: load, temperature, dedicated memory (VRAM),
-  shared memory (GTT, the system memory the GPU maps, where an integrated GPU keeps most of its data) and driver,
-  each where the driver reports it.
+- **Performance**: a list of CPU, memory, each disk, each network interface and each GPU (every DRM card with a
+  vendor id, in card order, shown as GPU 0, GPU 1... with its name under it), each with a live mini graph; the
+  selected one opens a large graph and its details. CPU: user and system curves, speed, highest speed, cores,
+  logical processors, processes, threads, uptime. Memory: the used, buffers, cached and free breakdown and swap.
+  Disk: active time and the read and write rates. Network: receive and send rates. GPU: load, temperature, dedicated
+  memory (VRAM), shared memory (GTT, the system memory the GPU maps, where an integrated GPU keeps most of its data)
+  and driver, each where the driver reports it.
 - **App history**: CPU time of each app since the window opened (kept after the app closes) and the network
   data of its uid since the PC started.
 - **Startup apps**: the apps with a receiver for the boot broadcast, with a switch that disables or enables

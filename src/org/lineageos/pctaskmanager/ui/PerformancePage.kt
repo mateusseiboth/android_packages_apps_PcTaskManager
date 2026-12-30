@@ -73,7 +73,7 @@ private class Resource(
     val detail: @Composable (Modifier) -> Unit,
 )
 
-/** CPU, memory, each disk, each network and the GPU, with live graphs; pick one in the list to see its details. */
+/** CPU, memory, each disk, each network and each GPU, with live graphs; pick one in the list to see its details. */
 @Composable
 fun PerformancePage(ui: TaskManagerUi) {
     val reading = ui.reading ?: return LoadingState(stringResource(R.string.loading))
@@ -149,7 +149,7 @@ private fun buildResources(reading: Reading): List<Resource> {
     return listOf(cpuResource(reading), memoryResource(reading)) +
         performance.disks.map { diskResource(it) } +
         performance.networks.map { networkResource(it) } +
-        listOfNotNull(performance.gpu?.let { gpuResource(it) })
+        performance.gpus.mapIndexed { index, gpu -> gpuResource(gpu, index) }
 }
 
 @Composable
@@ -380,19 +380,21 @@ private fun NetworkDetail(network: NetworkState, modifier: Modifier) {
 }
 
 @Composable
-private fun gpuResource(gpu: GpuState): Resource {
+private fun gpuResource(gpu: GpuState, index: Int): Resource {
     val formats = rememberFormats()
     val value = gpu.busyPercent?.let { formats.formatPercent(it) } ?: gpu.temperatureCelsius?.let { formatCelsius(it) } ?: gpu.name
+    // Numbered like a PC task manager (GPU 0, GPU 1), with the name under it: two cards can share a name.
+    val title = stringResource(R.string.perf_gpu_numbered, index)
     return Resource(
-        "gpu",
-        stringResource(R.string.perf_gpu),
-        value,
+        "gpu:${gpu.card}",
+        title,
+        listOf(gpu.name, value).distinct().joinToString(SEPARATOR),
         value,
         Icons.Outlined.Tv,
         Accent.SECONDARY,
         MaterialTheme.colorScheme.secondary,
         buildUnitPoints(gpu.busyHistory),
-    ) { modifier -> GpuDetail(gpu, modifier) }
+    ) { modifier -> GpuDetail(gpu, title, modifier) }
 }
 
 @Composable
@@ -400,12 +402,12 @@ private fun formatCelsius(celsius: Double) = stringResource(R.string.value_celsi
 
 /** nouveau and i915 report no load: their GPU shows without a chart, with what the driver does report. */
 @Composable
-private fun GpuDetail(gpu: GpuState, modifier: Modifier) {
+private fun GpuDetail(gpu: GpuState, title: String, modifier: Modifier) {
     val formats = rememberFormats()
     val dedicated = formatUsedOfTotal(formats, gpu.vramUsedKb, gpu.vramTotalKb)
     val shared = formatUsedOfTotal(formats, gpu.gttUsedKb, gpu.gttTotalKb)
     val utilization = gpu.busyPercent?.let { formats.formatPercent(it) } ?: stringResource(R.string.gpu_load_not_reported)
-    ContentCard(modifier, title = stringResource(R.string.perf_gpu), subtitle = gpu.name, icon = Icons.Outlined.Tv, accent = Accent.SECONDARY) {
+    ContentCard(modifier, title = title, subtitle = gpu.name, icon = Icons.Outlined.Tv, accent = Accent.SECONDARY) {
         gpu.busyPercent?.let {
             AreaChart(
                 listOf(UnitSeries(buildUnitPoints(gpu.busyHistory), MaterialTheme.colorScheme.secondary)),

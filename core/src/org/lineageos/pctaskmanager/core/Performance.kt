@@ -12,6 +12,7 @@ data class NetCounters(val name: String, val rxBytes: Long, val txBytes: Long)
  * What the GPU driver exposes in sysfs. amdgpu reports a load, its dedicated video memory (VRAM) and the system memory it
  * maps (GTT, the shared memory an integrated GPU mostly lives in); i915 and xe a load worked out from their idle counter;
  * nouveau reports neither, so [busyPercent] is null for it and the GPU still shows with its driver and temperature.
+ * [card] is the DRM card's folder name (card0), which tells two GPUs apart.
  */
 data class GpuReading(
     val name: String,
@@ -22,6 +23,7 @@ data class GpuReading(
     val temperatureCelsius: Double? = null,
     val gttUsedKb: Long = 0L,
     val gttTotalKb: Long = 0L,
+    val card: String = "",
 )
 
 object DiskStats {
@@ -120,8 +122,10 @@ private class IdleResidencyLoad(
 }
 
 /**
- * Reads the GPU: the first DRM card that reports a load, or else the first one with a vendor id. A card without a load
- * (nouveau, which exports no counter in 7.2) used to be skipped, and a PC with only such a GPU showed none (#229).
+ * Reads every GPU: each DRM card (/sys/class/drm/cardN) with a vendor id, in card order. Only the cardN folders are
+ * read, so render nodes (renderD128) and connectors (card0-DP-1) never count a GPU twice, and simpledrm, with no
+ * vendor id, is left out. A PC with an integrated and a discrete GPU shows both (#722); a card without a load
+ * (nouveau, which exports no counter in 7.2) still shows (#229).
  * Keep one reader for the whole run: the idle counters need the earlier reading.
  */
 class GpuReader(private val source: ProcSource) {
@@ -137,10 +141,7 @@ class GpuReader(private val source: ProcSource) {
         "xe" to IdleResidencyLoad(listOf("device/tile0/gt0/gtidle/idle_residency_ms")),
     )
 
-    fun read(nowMillis: Long = 0L): GpuReading? {
-        val cards = (0 until MAX_CARDS).mapNotNull { readCard(it, nowMillis) }
-        return cards.firstOrNull { it.busyPercent != null } ?: cards.firstOrNull()
-    }
+    fun read(nowMillis: Long = 0L): List<GpuReading> = (0 until MAX_CARDS).mapNotNull { readCard(it, nowMillis) }
 
     private fun readCard(index: Int, nowMillis: Long): GpuReading? {
         val card = "/sys/class/drm/card$index"
@@ -158,6 +159,7 @@ class GpuReader(private val source: ProcSource) {
             readTemperature(device),
             readKb(device, "mem_info_gtt_used"),
             readKb(device, "mem_info_gtt_total"),
+            "card$index",
         )
     }
 
@@ -178,7 +180,7 @@ class GpuReader(private val source: ProcSource) {
     }?.div(MILLIDEGREES)
 
     private companion object {
-        const val MAX_CARDS = 4
+        const val MAX_CARDS = 8
         const val MAX_HWMONS = 16
         const val MILLIDEGREES = 1000.0
         const val DRIVER_KEY = "DRIVER="
@@ -235,6 +237,7 @@ data class GpuState(
     val temperatureCelsius: Double? = null,
     val gttUsedKb: Long = 0L,
     val gttTotalKb: Long = 0L,
+    val card: String = "",
 )
 
 /** The machine-wide numbers of the Performance page. */
@@ -247,7 +250,7 @@ data class PerformanceState(
     val memoryHistory: List<Double>,
     val disks: List<DiskState>,
     val networks: List<NetworkState>,
-    val gpu: GpuState?,
+    val gpus: List<GpuState>,
 )
 
 /** Turns the counters of two samples into rates and keeps their histories. */
@@ -268,20 +271,21 @@ internal class PerformanceTracker(private val historySize: Int) {
             memoryHistory = trail("memory").add(memoryPercent),
             disks = sample.disks.map { diskState(before?.disks?.firstOrNull { old -> old.name == it.name }, it, seconds) },
             networks = sample.networks.map { networkState(before?.networks?.firstOrNull { old -> old.name == it.name }, it, seconds) },
-            gpu = sample.gpu?.let(::gpuState),
+            gpus = sample.gpus.map(::gpuState),
         )
     }
 
     private fun gpuState(gpu: GpuReading) = GpuState(
         gpu.name,
         gpu.busyPercent,
-        gpu.busyPercent?.let { trail("gpu").add(it) }.orEmpty(),
+        gpu.busyPercent?.let { trail("gpu:${gpu.card}").add(it) }.orEmpty(),
         gpu.vramUsedKb,
         gpu.vramTotalKb,
         gpu.driver,
         gpu.temperatureCelsius,
         gpu.gttUsedKb,
         gpu.gttTotalKb,
+        gpu.card,
     )
 
     private fun diskState(old: DiskCounters?, now: DiskCounters, seconds: Double): DiskState {

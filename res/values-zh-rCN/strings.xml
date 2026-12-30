@@ -69,7 +69,7 @@
 
     <string name="perf_disk">磁盘 (%1$s)</string>
     <string name="perf_network">网络 (%1$s)</string>
-    <string name="perf_gpu">GPU</string>
+    <string name="perf_gpu_numbered">GPU %1$d</string>
     <string name="perf_overview">概览</string>
     <string name="perf_overview_count">%1$d 项资源</string>
     <string name="perf_receive_send">接收 %1$s，发送 %2$s</string>

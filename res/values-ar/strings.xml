@@ -69,7 +69,6 @@
 
     <string name="perf_disk">القرص (%1$s)</string>
     <string name="perf_network">الشبكة (%1$s)</string>
-    <string name="perf_gpu">معالج الرسوميات</string>
     <string name="perf_overview">نظرة عامة</string>
     <string name="perf_overview_count">%1$d مورد</string>
     <string name="perf_receive_send">استقبال %1$s، إرسال %2$s</string>

@@ -2,12 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.lineageos.pctaskmanager">
 
-    <!-- Mapped to the readproc group by etc/pctaskmanager-readproc.xml: lists every process in /proc. -->
-    <permission
-        android:name="org.lineageos.pctaskmanager.permission.READ_PROCESSES"
-        android:protectionLevel="signature" />
+    <!-- The process list comes from pc-procd (daemon/), so the app needs no readproc group. -->
 
-    <uses-permission android:name="org.lineageos.pctaskmanager.permission.READ_PROCESSES" />
     <!-- End task: ActivityManager.forceStopPackage. -->
     <uses-permission android:name="android.permission.FORCE_STOP_PACKAGES" />
 

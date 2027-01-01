@@ -48,10 +48,26 @@ move to the next and previous one.
 `/proc/stat` (machine CPU), `/proc/meminfo`, `/proc/cpuinfo` and, per process, `/proc/<pid>/stat`
 (utime + stime), `status` (Uid, VmRSS) and `cmdline` (app processes are named in argv[0]).
 
-Android mounts `/proc` with `hidepid=2,gid=readproc`, so an app only sees its own processes. The app
-declares the signature permission `org.lineageos.pctaskmanager.permission.READ_PROCESSES`, and
-`etc/pctaskmanager-readproc.xml` (system_ext `etc/permissions`) maps it to the `readproc` group, so its
-process starts with that group.
+### The process table service (pc-procd)
+
+An app cannot read other processes' `/proc/<pid>`: Android mounts `/proc` with `hidepid=2,gid=readproc`, SELinux keeps
+every app domain away from other domains' `/proc` files, and MLS keeps an app of one user from the processes of
+another. So the per process files come from `pc-procd` (`daemon/`), a small native service in `/system_ext/bin`:
+
+- init starts it when the boot completes (`daemon/pc-procd.rc`) and restarts it if it stops. It runs as `nobody` with
+  the groups `readproc` (every pid in `/proc`) and `package_info`, with no capabilities, in its own SELinux domain
+  `pc_procd` (`daemon/sepolicy/private/pc_procd.te`, an MLS trusted subject so it reads every user's processes).
+- It listens on `/dev/socket/pc_procd` and serves only this app, in any user: the caller's uid (`SO_PEERCRED`) must
+  have Task Manager's app id from `/data/system/packages.list`. SELinux lets only `pc_taskmanager_app` connect.
+- One request per connection. The app sends `LIST\n`; the reply is, for every process, `pid <pid>\n`, then for each of
+  `stat`, `statm`, `status` and `cmdline` that could be read, `<name> <length>\n` and that many bytes, and `end\n`
+  last (`ERR refused`, `ERR request` or `ERR proc` instead on an error). Of `cmdline` only argv[0] is sent.
+- It reads nothing else and writes nothing in `/proc`. Ending an app stays in the app (`forceStopPackage`).
+
+The app reads the table with `ProcDaemon` (`src/`) and `ProcSnapshot`/`SnapshotProcSource` (`core/`): the processes
+come from the table, the totals and sysfs from the files as before. While the service does not answer the process list
+is empty. `/proc/<pid>/io` is not served (owner only, it needs CAP_SYS_PTRACE), so the disk column shows a dash for
+every process.
 
 Disk and network use `/proc/diskstats` (whole disks only) and `/proc/net/dev` (without loopback), the clock
 speed `/proc/cpuinfo`, uptime `/proc/uptime` and the GPU `/sys/class/drm/card*/device` (`gpu_busy_percent`, `mem_info_vram_*`, `mem_info_gtt_*`, `uevent`,
@@ -93,7 +109,9 @@ progress bars, not pictures, so an update is small and the colors come from the 
 - `src/widget/`: the widget providers, `SystemWidgetUpdater`, `WidgetTicker`, `BatteryReader`, the renderers (one per
   widget, two sizes each) and `Bars`.
 - `src/`: `WakelockReader`, `TaskManagerViewModel` (samples while the screen is visible), `ProcFileSource`,
-  `PackageAppCatalog` (labels and icons), `AppEnder`, and the Compose UI in `ui/`.
+  `ProcDaemon` (pc-procd's socket), `PackageAppCatalog` (labels and icons), `AppEnder`, and the Compose UI in `ui/`.
+- `daemon/`: `pc-procd` (C, `Android.bp`; host build with `make`), its init script and SELinux policy, included by
+  `SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS` in device/pc/pc_x86_64's `BoardConfig.mk`.
 
 ## Tests
 
@@ -108,15 +126,15 @@ In Soong: `PcTaskManagerCoreTests` (`java_test_host`, `atest`-able).
 ## Build integration
 
 - local manifest: `<project path="packages/apps/PcTaskManager" name="android_packages_apps_PcTaskManager" remote="pc" revision="lineage-24.0" />`
-- `device.mk`: `PRODUCT_PACKAGES += PcTaskManager` (pulls `privapp-permissions-pctaskmanager.xml` and
-  `pctaskmanager-readproc.xml` through `required`)
+- `device.mk`: `PRODUCT_PACKAGES += PcTaskManager` (pulls `pc-procd` and `privapp-permissions-pctaskmanager.xml`
+  through `required`)
+- `BoardConfig.mk`: `SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += packages/apps/PcTaskManager/daemon/sepolicy/private`; the
+  app's domain `pc_taskmanager_app` (seapp_contexts) is in device/pc/pc_x86_64 `sepolicy/private`.
 
 ## Not done yet
 
 - Not built or run on a device yet: only the host tests and the Compose typecheck have run.
-- SELinux: the device is permissive. Enforcing needs read access from `platform_app` (or a dedicated
-  domain) to `/proc/<pid>` of other domains and to the GPU files in `/sys/class/drm/card*/device`, which carry the
-  generic `sysfs` label; the rules are not written.
+- SELinux enforcing: pc-procd and the app's domain are written but not run on a device yet.
 - GPU: nouveau (kernel 7.2) exports no load or video memory and no fdinfo: its GPU shows without a graph, with its
   temperature (hwmon) and driver. i915 and xe have a load but no video memory in sysfs, dedicated or shared: their
   shared memory is only in each process's `fdinfo` (`drm-total-system0` for i915, `drm-total-system` for xe), which

@@ -23,6 +23,7 @@ import org.lineageos.pctaskmanager.core.DetailsOrder
 import org.lineageos.pctaskmanager.core.EndTaskPolicy
 import org.lineageos.pctaskmanager.core.ProcessReader
 import org.lineageos.pctaskmanager.core.ServiceEntry
+import org.lineageos.pctaskmanager.core.SnapshotProcSource
 import org.lineageos.pctaskmanager.core.SortField
 import org.lineageos.pctaskmanager.core.SortOrder
 import org.lineageos.pctaskmanager.core.TaskManagerEngine
@@ -56,10 +57,13 @@ data class TaskManagerUi(val reading: Reading? = null, val controls: Controls = 
     val selectedApp get() = controls.selectedKey?.let { reading?.state?.findApp(it) }
 }
 
-/** Samples /proc every two seconds while the screen is visible, and runs the user's actions. */
+/** Samples the processes (pc-procd) and /proc every two seconds while the screen is visible, and runs the user's actions. */
 class TaskManagerViewModel(application: Application) : AndroidViewModel(application) {
     private val catalog = PackageAppCatalog(application.packageManager)
-    private val reader = ProcessReader(ProcFileSource(), uidBytes = this::readUidBytes)
+    private val reader = ProcessReader(
+        SnapshotProcSource(ProcDaemon::fetch, ProcFileSource()),
+        uidBytes = this::readUidBytes,
+    )
     private val engine = TaskManagerEngine(catalog)
     private val ender = AppEnder(application)
     private val controls = MutableStateFlow(Controls())

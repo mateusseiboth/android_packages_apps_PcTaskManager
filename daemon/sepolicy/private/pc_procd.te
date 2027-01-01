@@ -1,0 +1,31 @@
+# pc-procd: the process table of Task Manager (packages/apps/PcTaskManager, its app domain pc_taskmanager_app in
+# device/pc/pc_x86_64). AOSP keeps every app from other processes' /proc (app.te, app_domain in te_macros), so this
+# daemon reads /proc/<pid>/{stat,statm,status,cmdline} of every process and sends them to Task Manager, the only caller
+# it serves (SO_PEERCRED against /data/system/packages.list). It runs as nobody with the readproc and package_info
+# groups and no capabilities; it writes nothing in /proc and signals nobody.
+type pc_procd, domain, coredomain;
+type pc_procd_exec, system_file_type, exec_type, file_type;
+type pc_procd_socket, file_type, coredomain_socket, mlstrustedobject;
+init_daemon_domain(pc_procd)
+
+# Task Manager connects; the daemon checks its uid.
+unix_socket_connect(pc_taskmanager_app, pc_procd, pc_procd)
+
+# Its socket (made by init), one fork per client, the client's uid.
+allow pc_procd pc_procd_socket:sock_file rw_file_perms;
+allow pc_procd self:unix_stream_socket { create_stream_socket_perms accept listen };
+allow pc_procd packages_list_file:file r_file_perms;
+
+# The process table: each /proc/<pid> carries its process's domain. Reading only.
+allow pc_procd domain:dir { search getattr open read };
+allow pc_procd domain:file { open read getattr };
+
+# Apps carry their user's MLS categories (untrusted apps their own too), and so do their /proc/<pid> files; Task
+# Manager carries its user's. MLS lets only a trusted subject read every level and answer a connect from any level.
+typeattribute pc_procd mlstrustedsubject;
+
+# Reading only, as nobody.
+neverallow pc_procd self:global_capability_class_set *;
+neverallow pc_procd { domain -pc_procd }:file ~{ open read getattr };
+neverallow pc_procd { domain -pc_procd }:dir ~{ search getattr open read };
+neverallow pc_procd { domain -pc_procd }:process { ptrace sigkill sigstop signal };

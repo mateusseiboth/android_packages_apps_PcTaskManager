@@ -1,0 +1,16 @@
+# pc-procd: the process table for Task Manager (PcTaskManager). SELinux and MLS keep the app from other processes'
+# /proc files, so it asks this service, which reads /proc/<pid>/{stat,statm,status,cmdline} of every process and
+# answers Task Manager only. It starts when the boot completes; init restarts it if it stops.
+on property:sys.boot_completed=1
+    start pc_procd
+
+service pc_procd /system_ext/bin/pc-procd
+    # No root and no capabilities: the files it reads are readable by every uid.
+    user nobody
+    # readproc: /proc is mounted hidepid=2,gid=readproc, so only that group sees every process.
+    # package_info: /data/system/packages.list (0640 system:package_info) gives Task Manager's app id, the only caller
+    # served.
+    group nobody readproc package_info
+    # Task Manager of any user connects (HSUM: its uid differs per user); pc-procd checks the uid.
+    socket pc_procd stream 0666 system system
+    disabled

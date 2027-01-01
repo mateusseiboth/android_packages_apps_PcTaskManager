@@ -55,23 +55,15 @@ android_app {
         shrink_resources: true,
     },
     required: [
+        // The process table service (daemon/): SELinux and MLS keep the app from other processes' /proc.
+        "pc-procd",
         "privapp-permissions-pctaskmanager.xml",
-        "pctaskmanager-readproc.xml",
     ],
 }
 
 prebuilt_etc {
     name: "privapp-permissions-pctaskmanager.xml",
     src: "etc/privapp-permissions-pctaskmanager.xml",
-    sub_dir: "permissions",
-    system_ext_specific: true,
-}
-
-// Gives the app's process the readproc group, so /proc (mounted hidepid=2,gid=readproc) shows
-// every process and not only its own.
-prebuilt_etc {
-    name: "pctaskmanager-readproc.xml",
-    src: "etc/pctaskmanager-readproc.xml",
     sub_dir: "permissions",
     system_ext_specific: true,
 }

@@ -1,0 +1,2 @@
+/(system_ext|system/system_ext)/bin/pc-procd    u:object_r:pc_procd_exec:s0
+/dev/socket/pc_procd                            u:object_r:pc_procd_socket:s0

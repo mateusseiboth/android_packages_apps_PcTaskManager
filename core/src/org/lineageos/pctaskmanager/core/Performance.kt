@@ -87,10 +87,16 @@ private object DirectLoad : GpuLoadStrategy {
 
 /**
  * i915 and xe have no load file, but both count how long the GPU stayed idle (RC6 for i915, the GT idle state for xe).
- * The load is the share of the time between two readings that the counter did not advance. The per engine numbers of
+ * The load is the share of the time between two readings that the counters did not advance. The per engine numbers of
  * /proc/<pid>/fdinfo (drm-engine-*) are not used: those files belong to each process's owner and an app cannot read them.
+ *
+ * The idle time is the sum of every [counters] file found in the first of [folders] that has one. Ivy Bridge also has
+ * the deeper RC6p and RC6pp states and the hardware moves a sleeping GPU into them, so its rc6 counter stays flat while
+ * rc6p grows; reading rc6 alone showed an idle GPU at 100% (#800). Only one folder is read: gt/gt0 and the legacy
+ * power folder report the same counters, and adding both would count the idle time twice.
  */
 private class IdleResidencyLoad(
+    private val folders: List<String>,
     private val counters: List<String>,
     private val enableFlags: List<String> = emptyList(),
 ) : GpuLoadStrategy {
@@ -99,14 +105,19 @@ private class IdleResidencyLoad(
 
     override fun read(source: ProcSource, card: String, nowMillis: Long): Double? {
         if (isIdleStateOff(source, card)) return null
-        val idleMillis = counters.firstNotNullOfOrNull { source.read("$card/$it")?.trim()?.toLongOrNull() } ?: return null
+        val idleMillis = folders.firstNotNullOfOrNull { readIdleMillis(source, "$card/$it") } ?: return null
         val old = before.put(card, IdleSample(idleMillis, nowMillis)) ?: return null
         if (idleMillis != old.idleMillis) moved.add(card)
-        // A counter that never advanced is an idle state that is off (i915.enable_rc6=0), not a GPU at 100%.
+        // Counters that never advanced, all of them summed, are an idle state that is off (i915.enable_rc6=0), not a GPU
+        // at 100%. One flat counter next to one that grows (rc6 beside rc6p on Ivy Bridge) is a GPU that sleeps.
         if (card !in moved) return null
         val elapsed = nowMillis - old.timeMillis
         return percentBusy(idleMillis - old.idleMillis, elapsed)
     }
+
+    /** The summed idle time of the [counters] present in [folder], or null when the folder has none of them. */
+    private fun readIdleMillis(source: ProcSource, folder: String): Long? =
+        counters.mapNotNull { source.read("$folder/$it")?.trim()?.toLongOrNull() }.takeIf { it.isNotEmpty() }?.sum()
 
     private fun isIdleStateOff(source: ProcSource, card: String): Boolean =
         enableFlags.firstNotNullOfOrNull { source.read("$card/$it")?.trim()?.toLongOrNull() } == 0L
@@ -135,10 +146,11 @@ class GpuReader(private val source: ProcSource) {
     private val loadByDriver = mapOf(
         "amdgpu" to DirectLoad,
         "i915" to IdleResidencyLoad(
-            listOf("gt/gt0/rc6_residency_ms", "power/rc6_residency_ms"),
+            listOf("gt/gt0", "power"),
+            listOf("rc6_residency_ms", "rc6p_residency_ms", "rc6pp_residency_ms"),
             listOf("gt/gt0/rc6_enable", "power/rc6_enable"),
         ),
-        "xe" to IdleResidencyLoad(listOf("device/tile0/gt0/gtidle/idle_residency_ms")),
+        "xe" to IdleResidencyLoad(listOf("device/tile0/gt0/gtidle"), listOf("idle_residency_ms")),
     )
 
     fun read(nowMillis: Long = 0L): List<GpuReading> = (0 until MAX_CARDS).mapNotNull { readCard(it, nowMillis) }
